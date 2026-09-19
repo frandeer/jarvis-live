@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>local.aion.audio-bridge</string>
+<key>CFBundleName</key><string>AION Audio Bridge</string>
+<key>CFBundleDisplayName</key><string>AION Audio Bridge</string>
+<key>CFBundleExecutable</key><string>AIONAudioBridge</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>1.0</string>
+<key>LSMinimumSystemVersion</key><string>14.0</string>
+<key>LSUIElement</key><true/>
+<key>NSAudioCaptureUsageDescription</key><string>선택한 앱의 음량과 주파수로 AION을 움직입니다. 원본 음성은 저장하거나 전송하지 않습니다.</string>
+</dict></plist>

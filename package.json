@@ -1,0 +1,16 @@
+{
+  "name": "jarvis-live",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "build:bridge": "node native/build.mjs",
+    "activity": "node scripts/activity.mjs",
+    "install:skill": "node scripts/install-skill.mjs"
+  },
+  "dependencies": {
+    "lucide": "1.47.0",
+    "three": "0.186.0"
+  }
+}

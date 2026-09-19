@@ -1,0 +1,14 @@
+node_modules/
+native-build/
+.cache/
+account/
+activity/
+qa/
+.env
+.env.*
+!.env.example
+.DS_Store
+*.log
+*.zip
+*.dmg
+skills/**/project.json

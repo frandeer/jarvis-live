@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#070d12" />
+  <title>JARVIS · Voice Core</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="/style.css" />
+  <script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+</head>
+<body>
+  <main id="app">
+    <div class="main-brand"><h1 aria-label="JARVIS"><span aria-hidden="true">J</span><span aria-hidden="true">A</span><span aria-hidden="true">R</span><span aria-hidden="true">V</span><span aria-hidden="true">I</span><span aria-hidden="true">S</span><span class="brand-dot" aria-hidden="true"></span></h1></div>
+    <header>
+      <div class="header-actions"><div class="system-state"><span id="state-dot" class="state-dot"></span><span id="state-label">STANDBY</span></div><button id="quick-connect" aria-pressed="false" title="마이크·앱 오디오·전체 화면 시작"><i data-lucide="power"></i><span>시작</span></button><button id="quick-fullscreen" aria-label="전체 화면" title="전체 화면"><i data-lucide="maximize"></i></button><button id="settings-open" aria-label="설정" title="설정"><i data-lucide="settings-2"></i></button></div>
+    </header>
+    <div id="scene" role="group" aria-label="음성에 반응하는 원형 게이지와 입자 코어">
+      <div id="dashboard-clock"><span id="clock-date"></span><time id="clock-time"></time></div>
+      <div id="core-caption"><span id="core-symbol" aria-hidden="true"><i data-lucide="aperture"></i></span><span id="core-eyebrow">JARVIS</span><strong id="core-word">연결 대기</strong><span id="core-task" hidden></span></div>
+      <div class="scene-readouts"><div><span>SIGNAL</span><strong id="hud-signal">−∞ <small>dBFS</small></strong></div><div class="readout-right"><span id="hud-source">INPUT OFF</span><strong id="hud-peak">PEAK −∞</strong></div></div>
+      <div id="mic-monitor"><button id="mic-quick" aria-label="마이크 켜기" title="마이크 켜기"><i data-lucide="mic"></i></button><div class="mic-track"><span id="mic-monitor-state">MIC OFF</span><div id="mic-bars" role="meter" aria-label="사용자 마이크 입력" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div></div></div>
+    </div>
+    <aside id="connection-panel" aria-label="작업 요약">
+      <div class="panel-heading"><h2>작업</h2><span class="feed-origin">JARVIS 알림</span></div>
+      <section id="task-current" aria-label="최신 작업"><span id="task-kicker">작업 알림</span><p id="task-state">알림 대기</p><p id="task-summary"></p></section>
+      <ol id="task-feed" aria-label="작업 요약 기록"></ol>
+      <section id="usage-panel" aria-label="Codex 사용량"><div id="usage-bars"></div><span id="usage-note">사용량 조회값 없음</span></section>
+    </aside>
+    <div id="error" role="alert" hidden></div>
+    <dialog id="settings" aria-labelledby="settings-title">
+      <div class="panel-heading"><h2 id="settings-title">설정</h2><button id="settings-close" aria-label="설정 닫기" title="설정 닫기"><i data-lucide="x"></i></button></div>
+      <section class="controls" aria-label="음성 입력 제어">
+        <div class="input-controls">
+          <button id="mic" class="mic-button" aria-label="마이크 켜기" title="마이크 켜기"><i data-lucide="mic"></i></button>
+          <div class="source-picker"><label for="device">입력 장치</label><select id="device"><option value="">기본 마이크</option></select></div>
+        </div>
+        <div class="sliders">
+          <label for="gain">감도 <output id="gain-value">1.8×</output><input id="gain" type="range" min="0.5" max="5" step="0.1" value="1.8" /></label>
+          <label for="smooth">부드러움 <output id="smooth-value">65%</output><input id="smooth" type="range" min="0" max="95" step="1" value="65" /></label>
+          <label for="glow">광원 강도 <output id="glow-value">100%</output><input id="glow" type="range" min="0" max="200" step="5" value="100" /></label>
+        </div>
+        <div class="tools">
+          <button id="app-audio" class="text-button" aria-pressed="false" title="앱 오디오 연결"><i data-lucide="radio"></i><span>앱 연결</span></button>
+          <button id="demo" class="text-button" aria-pressed="false" title="합성 신호 데모"><i data-lucide="audio-lines"></i><span>데모</span></button>
+          <button id="mini-open" class="text-button" title="투명 미니 창 열기"><i data-lucide="picture-in-picture-2"></i><span>미니 창</span></button>
+          <button id="motion" aria-label="배경 회전 끄기" aria-pressed="true" title="배경 회전 끄기"><i data-lucide="orbit"></i></button>
+          <button id="fullscreen" aria-label="전체 화면" title="전체 화면"><i data-lucide="maximize"></i></button>
+        </div>
+      </section>
+      <dl class="connection-details"><div><dt>오디오 소스</dt><dd id="connected-source">연결 안 됨</dd></div><div><dt>연결 상태</dt><dd id="connection-phase">대기</dd></div><div><dt>ChatGPT 자동 작업 연동</dt><dd class="unlinked">미연결</dd></div></dl>
+      <div class="settings-meters"><div><span>SIGNAL</span><strong id="signal">−∞ <small>dBFS</small></strong><div class="linear-meter"><i id="level-fill"></i></div></div><div><span id="source-label">INPUT OFF</span><strong id="activity-label">대기</strong><span id="peak-label">PEAK −∞</span></div></div>
+      <details class="connection-history"><summary>연결 기록</summary><ol id="connection-log"></ol></details>
+      <div class="settings-footer"><span id="input-note">MICROPHONE OFF</span></div>
+    </dialog>
+  </main>
+  <script src="/node_modules/lucide/dist/umd/lucide.js"></script>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
