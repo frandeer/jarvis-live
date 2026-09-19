@@ -24,10 +24,10 @@ Microphone input is analyzed in memory using Web Audio. There is no recording, u
 
 Requires macOS 14 or later. The included native helper was compiled for this Mac; rebuilding requires Xcode command-line tools. No API key or new AI voice session is used.
 
-1. Refresh AION and click `앱 연결`.
+1. Open JARVIS and click `시작` to request microphone, fullscreen and app audio together, or use the separate app connection control in Settings.
 2. In the macOS system picker, explicitly choose the app that is playing the voice conversation, such as Codex or ChatGPT. The picker only permits a single application, not the entire display. Follow any macOS capture-permission prompts yourself.
 3. Continue using the existing voice controls in that app. AION receives the selected app's output level and frequency bands. Its microphone stays off unless you separately enable the microphone button. The microphone and app-output paths can now run simultaneously; switching either off leaves the other running.
-4. Click `연결 끊기`, switch to demo/microphone, or use the AION menu-bar item's stop action to end capture.
+4. Click `종료` to stop both inputs, disconnect app audio in Settings, switch to demo, or use the audio bridge's menu-bar stop action. Switching only the microphone does not stop app audio.
 
 ScreenCaptureKit uses a screen/audio selection UI, but this helper registers only an audio output. No video buffers are delivered to it. Raw PCM exists transiently in the helper's memory for Accelerate-based frequency analysis, then is discarded. Only RMS and 96 normalized frequency bands are sent to the Node parent over a private process pipe and delivered to the browser over localhost SSE. Nothing is recorded or uploaded. The page reports app audio, not inferred AI thinking or speaking states: other sounds from the same selected app can also move the gauge.
 
@@ -74,7 +74,7 @@ The scene has one fixed origin, a fixed orthographic camera and deterministic ge
 - Gain/smoothing controls, reduced motion and mobile widths 390/320.
 - No page errors, horizontal overflow or external network requests.
 
-See `qa/verification.json` and captured desktop/mobile screenshots. Real physical microphone permission, device gain and acoustics still depend on the user's browser and hardware.
+Local QA reports and captured screenshots are generated under `qa/` and deliberately excluded from Git. Real physical microphone permission, device gain and acoustics still depend on the user's browser and hardware.
 
 Native extension verification: ad-hoc signed local builds and synthetic 1 kHz/silence spectrum self-test; Node protocol/security tests; browser simulation of the bridge transport, stale-frame decay, disconnect, panel state and widths 1440/950/390/320. See `qa/app-audio-verification.json`. The user subsequently confirmed actual ChatGPT output drove the main gauge. Later reconnect changes pass unit tests but require a fresh real-session refresh check; the first in-app-browser attempt exposed a navigation classification issue that was corrected. Do not interpret simulated tests as verification of every live hardware path.
 
