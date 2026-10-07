@@ -12,3 +12,4 @@ qa/
 *.zip
 *.dmg
 skills/**/project.json
+.gstack/
