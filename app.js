@@ -5,7 +5,7 @@ import { ActivityFeed, coreCaption, mixLevels } from './activity.js';
 import { readResume, clearResume, saveResume } from './resume-state.js';
 import { clockParts, taskIcon, TextTyper, microphoneMeter } from './presentation.js';
 import { renderUsage } from './usage.js';
-import { nextQuietSince, shouldSkipIdleFrame } from './render-timing.js';
+import { nextQuietSince, isIdleThrottled, shouldSkipFrame, nextActiveFrameTime, nextAdaptiveQuality, ACTIVE_FRAME_INTERVAL_MS, FRAME_INTERVAL_MS } from './render-timing.js';
 
 const SILENT_SAMPLE = Object.freeze({ rms: 0, bands: new Float32Array(96) });
 const $ = id => document.getElementById(id);
@@ -71,7 +71,10 @@ new ResizeObserver(() => {
   if (performance.now() < autoFollowUntil) $('task-feed').scrollTop = $('task-feed').scrollHeight;
 }).observe($('task-feed'));
 let visual;
-try { visual = new VoiceScene($('scene')); }
+try {
+  visual = new VoiceScene($('scene'));
+  if (visual.lowPower) addLog('하드웨어 가속 없음: 저전력 렌더로 전환');
+}
 catch {
   showError('그래픽 화면을 시작할 수 없습니다. 브라우저의 하드웨어 가속을 켜고 다시 열어 주세요.');
   $('mic').disabled = true;
@@ -293,20 +296,34 @@ navigator.mediaDevices?.addEventListener('devicechange', refreshDevices);
 updateMotion();
 refreshDevices();
 window.addEventListener('resize', () => { pendingTaskScroll = true; });
-activity.poll();
-setInterval(() => activity.poll(), 1000);
-function updateClock() { const parts = clockParts(); $('clock-date').textContent = parts.date; $('clock-time').textContent = parts.time; }
+function pollActivity() { if (!document.hidden) activity.poll(); }
+pollActivity();
+setInterval(pollActivity, 1000);
+function updateClock() {
+  if (document.hidden) return;
+  const parts = clockParts(); $('clock-date').textContent = parts.date; $('clock-time').textContent = parts.time;
+}
 updateClock(); setInterval(updateClock, 250);
-renderUsage($('usage-bars'), $('usage-note'));
-setInterval(() => renderUsage($('usage-bars'), $('usage-note')), 30000);
+function refreshUsage() { if (!document.hidden) renderUsage($('usage-bars'), $('usage-note')); }
+refreshUsage();
+setInterval(refreshUsage, 30000);
 appAudio.availability().then(available => {
   if (!available) { $('app-audio').disabled = $('quick-connect').disabled = true; $('app-audio').title = $('quick-connect').title = 'macOS 오디오 연결 프로그램이 필요합니다.'; }
 }).catch(() => { $('app-audio').disabled = $('quick-connect').disabled = true; $('app-audio').title = $('quick-connect').title = '로컬 서버를 다시 시작해 주세요.'; });
 
 let previous = performance.now(), elapsed = 0, uiElapsed = 0;
 let quietSince = null, lastRenderRevision = renderRevision;
+let activePrevious = previous;
+let adaptiveQuality = null;
+document.addEventListener('visibilitychange', () => {
+  previous = activePrevious = performance.now(); quietSince = null; uiElapsed = 0;
+  adaptiveQuality = nextAdaptiveQuality(adaptiveQuality, previous, { visible: false, tier: visual?.qualityTier });
+  if (document.hidden) return;
+  wakeRendering(); pollActivity(); updateClock(); refreshUsage();
+});
 function frame(now) {
   requestAnimationFrame(frame);
+  if (document.hidden) return;
   // Keep checking input on skipped frames so fresh sound wakes the next render.
   const micSample = state.micEnabled ? mic.sample() : SILENT_SAMPLE;
   const appSample = state.mode === 'app' ? appAudio.sample() : SILENT_SAMPLE;
@@ -316,7 +333,14 @@ function frame(now) {
     || $('core-word').classList.contains('typing') || $('task-state').classList.contains('typing') || $('task-summary').classList.contains('typing');
   quietSince = nextQuietSince(now, Math.max(inputTarget, state.level, state.micLevel, state.appLevel), transitioning, renderRevision !== lastRenderRevision, quietSince);
   lastRenderRevision = renderRevision;
-  if (shouldSkipIdleFrame(now, previous, quietSince)) return;
+  const active = !isIdleThrottled(now, quietSince);
+  if (!active) {
+    activePrevious = previous;
+    adaptiveQuality = nextAdaptiveQuality(adaptiveQuality, now, { active: false, tier: visual?.qualityTier });
+  }
+  const minInterval = visual?.lowPower ? FRAME_INTERVAL_MS : ACTIVE_FRAME_INTERVAL_MS;
+  if (shouldSkipFrame(now, previous, quietSince, minInterval, activePrevious)) return;
+  activePrevious = active && !visual?.lowPower ? nextActiveFrameTime(now, activePrevious) : now;
   const dt = Math.min(0.08, (now - previous) / 1000);
   previous = now; elapsed += dt; uiElapsed += dt;
   let sample = mixLevels(micSample, appSample);
@@ -336,6 +360,10 @@ function frame(now) {
     state.bands[i] = smoothValue(state.bands[i], energy, dt, state.softness);
   }
   visual?.render({ dt, time: elapsed, level: state.level, bands: state.bands, motion: state.motion });
+  if (visual && !visual.transparent && !visual.lost) {
+    adaptiveQuality = nextAdaptiveQuality(adaptiveQuality, now, { active, tier: visual.qualityTier });
+    if (adaptiveQuality.tier > visual.qualityTier) visual.setQualityTier(adaptiveQuality.tier);
+  }
   if (uiElapsed > 0.08) {
     const db = sample.rms > 0.00001 ? 20 * Math.log10(sample.rms) : -100;
     state.peak = Math.max(db, state.peak - uiElapsed * 3);

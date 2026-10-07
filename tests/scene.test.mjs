@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
+import { effectivePixelRatio, isSoftwareRenderer } from '../render-quality.js';
 
 // Minimal data-only Three adapters keep geometry tests independent of WebGL and browser APIs.
 class BufferAttribute {
@@ -21,14 +22,62 @@ class Mesh {
 class Material {
   constructor(options) { Object.assign(this, { toneMapped: true, depthTest: true }, options); }
 }
+class Renderer {
+  static rendererName = 'Intel UHD Graphics';
+  static extension = true;
+  constructor(options) {
+    this.options = options; this.pixelRatio = 1; this.listeners = {}; this.renderCount = 0;
+    this.domElement = { setAttribute() {}, addEventListener: (name, callback) => { this.listeners[name] = callback; } };
+  }
+  getContext() {
+    return { getExtension: () => {
+      if (Renderer.extension === 'throw') throw new Error('Extension blocked');
+      return Renderer.extension ? { UNMASKED_RENDERER_WEBGL: 123 } : null;
+    }, getParameter: () => Renderer.rendererName };
+  }
+  setClearColor() {}
+  setPixelRatio(ratio) { this.pixelRatio = ratio; }
+  getPixelRatio() { return this.pixelRatio; }
+  setSize(width, height, updateStyle) { this.size = [width, height, updateStyle]; }
+  render() { this.renderCount++; }
+}
+class Composer {
+  static count = 0;
+  constructor(renderer) { Composer.count++; this.ratio = renderer.getPixelRatio(); this.passes = []; this.renderCount = 0; }
+  addPass(pass) { this.passes.push(pass); }
+  setPixelRatio(ratio) { this.ratio = ratio; }
+  setSize(width, height) { this.size = [width * this.ratio, height * this.ratio]; }
+  render() { this.renderCount++; }
+}
+class Group {
+  constructor() { this.position = {}; this.rotation = { set() {} }; }
+  add() {}
+}
 const THREE = {
   BufferGeometry, BufferAttribute, Mesh, Line: Mesh, MeshBasicMaterial: Material, LineBasicMaterial: Material,
   DynamicDrawUsage: 'dynamic', DoubleSide: 'double', AdditiveBlending: 'additive',
   Sphere: class { constructor(center, radius) { this.center = center; this.radius = radius; } },
   Vector3: class {},
+  Vector2: class {}, WebGLRenderer: Renderer, Scene: Group, Group,
+  OrthographicCamera: class extends Group { updateProjectionMatrix() {} },
 };
 const source = await readFile(new URL('../scene.js', import.meta.url), 'utf8');
-const VoiceScene = runInNewContext(source.replace(/^import .*;\n/gm, '').replace('export class VoiceScene', 'class VoiceScene') + '\nVoiceScene;', { THREE, Float32Array, Float64Array, Uint16Array });
+const VoiceScene = runInNewContext(source.replace(/^import .*;\n/gm, '').replace('export class VoiceScene', 'class VoiceScene') + '\nVoiceScene;', {
+  THREE, Float32Array, Float64Array, Uint16Array, effectivePixelRatio, isSoftwareRenderer, devicePixelRatio: 2,
+  EffectComposer: Composer, RenderPass: class {}, UnrealBloomPass: class {}, OutputPass: class {},
+  ResizeObserver: class { constructor(callback) { this.callback = callback; } observe() {} },
+});
+
+class ConstructorScene extends VoiceScene {
+  buildRings() {}
+  buildBars() {}
+  buildCore() { this.coreMaterial = { uniforms: { pixelRatio: { value: this.renderer.getPixelRatio() } } }; }
+  buildNetwork() {}
+}
+
+function constructScene(options) {
+  return new ConstructorScene({ append() {}, getBoundingClientRect: () => ({ width: 3840, height: 2160 }) }, options);
+}
 
 function makeScene() {
   const scene = Object.create(VoiceScene.prototype);
@@ -116,14 +165,82 @@ test('Every resize leaves bloom at the composer device resolution', () => {
   let width = 800, height = 600;
   scene.container = { getBoundingClientRect: () => ({ width, height }) };
   scene.camera = { updateProjectionMatrix() {} };
-  scene.renderer = { setSize: (...args) => calls.push(['renderer', ...args]) };
+  scene.qualityTier = 0;
+  scene.coreMaterial = { uniforms: { pixelRatio: {} } };
+  let ratio = 1.5;
+  scene.renderer = { getPixelRatio: () => ratio, setPixelRatio: value => { ratio = value; calls.push(['rendererRatio', value]); }, setSize: (...args) => calls.push(['renderer', ...args]) };
   scene.bloom = { setSize: (...args) => calls.push(['bloom', ...args]) };
-  scene.composer = { setSize: (w, h) => { calls.push(['composer', w, h]); scene.bloom.setSize(w * 1.5, h * 1.5); } };
+  let composerRatio = ratio;
+  scene.composer = {
+    setPixelRatio: value => { composerRatio = value; calls.push(['composerRatio', value]); },
+    setSize: (w, h) => { calls.push(['composer', w, h]); scene.bloom.setSize(w * composerRatio, h * composerRatio); },
+  };
   for (const size of [[800, 600], [320, 480]]) {
     [width, height] = size; calls.length = 0;
     scene.resize();
     assert.deepEqual(calls, [['renderer', width, height, false], ['composer', width, height], ['bloom', width * 1.5, height * 1.5]]);
+    assert.equal(scene.coreMaterial.uniforms.pixelRatio.value, ratio);
   }
+  // Tier 0 has no pixel budget: a 4K canvas keeps the original 1.5 ratio.
+  width = 3840; height = 2160; calls.length = 0; scene.resize();
+  assert.deepEqual(calls, [['renderer', width, height, false], ['composer', width, height], ['bloom', width * 1.5, height * 1.5]]);
+  assert.equal(scene.coreMaterial.uniforms.pixelRatio.value, 1.5);
+  calls.length = 0; scene.setQualityTier(2);
+  assert.equal(scene.qualityTier, 2);
+  assert.equal(ratio, 0.5); assert.equal(composerRatio, 0.5);
+  assert.equal(scene.coreMaterial.uniforms.pixelRatio.value, 0.5);
+  assert.deepEqual(calls.at(-1), ['bloom', 1920, 1080]);
   width = 0; calls.length = 0; scene.resize();
   assert.equal(calls.length, 0);
+});
+
+test('Dashboard constructor detects software, locks lowest tier and bloom but retains user glow', () => {
+  Renderer.rendererName = 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device))';
+  const scene = constructScene();
+  assert.equal(scene.renderer.options.antialias, false);
+  assert.equal(scene.renderer.options.powerPreference, 'high-performance');
+  assert.equal(scene.lowPower, true); assert.equal(scene.qualityTier, 2);
+  assert.equal(scene.renderer.getPixelRatio(), 0.5);
+  assert.deepEqual(scene.composer.size, [1920, 1080]);
+  assert.equal(scene.bloom.enabled, false);
+  scene.setGlow(2); assert.equal(scene.glow, 2); assert.equal(scene.bloom.enabled, false);
+  scene.setQualityTier(0); assert.equal(scene.qualityTier, 2);
+  scene.listeners = scene.renderer.listeners;
+  let prevented = false;
+  scene.listeners.webglcontextlost({ preventDefault() { prevented = true; } });
+  assert.equal(prevented, true); assert.equal(scene.lost, true);
+  scene.listeners.webglcontextrestored();
+  assert.equal(scene.lost, false); assert.equal(scene.bloom.enabled, false);
+  Renderer.rendererName = 'Intel UHD Graphics';
+});
+
+test('Unavailable debug extension is hardware; hardware glow and quality stay configurable', () => {
+  for (const extension of [false, 'throw', true]) {
+    Renderer.extension = extension;
+    const scene = constructScene();
+    assert.equal(scene.lowPower, false); assert.equal(scene.qualityTier, 0);
+    assert.equal(scene.renderer.getPixelRatio(), 1.5);
+    assert.equal(scene.bloom.enabled, true);
+    scene.setGlow(0); assert.equal(scene.bloom.enabled, false);
+    scene.setGlow(1); assert.equal(scene.bloom.enabled, true);
+    scene.setQualityTier(1); assert.equal(scene.qualityTier, 1);
+    assert.equal(scene.coreMaterial.uniforms.pixelRatio.value, scene.renderer.getPixelRatio());
+  }
+});
+
+test('Transparent mini stays tier zero, keeps antialias and never constructs composer/bloom', () => {
+  Renderer.rendererName = 'SwiftShader';
+  const count = Composer.count, scene = constructScene({ transparent: true });
+  assert.equal(scene.lowPower, true); assert.equal(scene.qualityTier, 0);
+  assert.equal(scene.renderer.options.antialias, true); assert.equal(scene.renderer.options.alpha, true);
+  assert.equal(Composer.count, count);
+  assert.equal(scene.composer, undefined); assert.equal(scene.bloom, undefined);
+  scene.setGlow(2); scene.setQualityTier(2); scene.resize();
+  assert.equal(scene.glow, 2); assert.equal(scene.qualityTier, 0);
+  const { scene: rendering } = makeScene();
+  rendering.transparent = true; rendering.renderer = scene.renderer;
+  delete rendering.composer; delete rendering.bloom;
+  rendering.render({ dt: 0.03, time: 1, level: 0, bands: [], motion: false });
+  assert.equal(scene.renderer.renderCount, 1);
+  Renderer.rendererName = 'Intel UHD Graphics';
 });

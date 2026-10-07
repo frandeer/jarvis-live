@@ -3,6 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { effectivePixelRatio, isSoftwareRenderer } from './render-quality.js';
 
 const TAU = Math.PI * 2;
 const ice = 0x93e9f4, cyan = 0x43c4e2, silver = 0xc4dce3, gold = 0xe0cb76;
@@ -16,9 +17,17 @@ export class VoiceScene {
     this.container = container;
     this.transparent = transparent;
     this.glow = 1;
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: transparent, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ antialias: transparent, alpha: transparent, powerPreference: 'high-performance' });
+    this.lowPower = false;
+    try {
+      const context = this.renderer.getContext();
+      const info = context.getExtension('WEBGL_debug_renderer_info');
+      this.lowPower = !!info && isSoftwareRenderer(context.getParameter(info.UNMASKED_RENDERER_WEBGL));
+    } catch {}
+    this.qualityTier = this.lowPower && !transparent ? 2 : 0;
     this.renderer.setClearColor(0x000000, transparent ? 0 : 1);
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+    const { width, height } = container.getBoundingClientRect();
+    this.renderer.setPixelRatio(effectivePixelRatio(this.qualityTier, devicePixelRatio, width, height));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.domElement.setAttribute('aria-hidden', 'true');
     container.append(this.renderer.domElement);
@@ -35,11 +44,14 @@ export class VoiceScene {
     this.buildBars();
     this.buildCore();
     this.buildNetwork();
-    this.composer = new EffectComposer(this.renderer);
-    this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.64, 0.45, 0.65);
-    this.composer.addPass(this.bloom);
-    this.composer.addPass(new OutputPass());
+    if (!transparent) {
+      this.composer = new EffectComposer(this.renderer);
+      this.composer.addPass(new RenderPass(this.scene, this.camera));
+      this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.64, 0.45, 0.65);
+      this.composer.addPass(this.bloom);
+      this.composer.addPass(new OutputPass());
+      this.setGlow(this.glow);
+    }
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container);
     this.resize();
@@ -191,13 +203,26 @@ export class VoiceScene {
     this.camera.left = -h * aspect / 2; this.camera.right = h * aspect / 2;
     this.camera.top = h / 2; this.camera.bottom = -h / 2;
     this.camera.updateProjectionMatrix();
+    const ratio = effectivePixelRatio(this.qualityTier, devicePixelRatio, width, height);
+    if (ratio !== this.renderer.getPixelRatio()) {
+      this.renderer.setPixelRatio(ratio);
+      this.composer?.setPixelRatio(ratio);
+    }
+    this.coreMaterial.uniforms.pixelRatio.value = ratio;
     this.renderer.setSize(width, height, false);
-    this.composer.setSize(width, height);
+    this.composer?.setSize(width, height);
+  }
+
+  setQualityTier(value) {
+    const tier = this.transparent ? 0 : this.lowPower ? 2 : Number.isFinite(value) ? Math.max(0, Math.min(2, Math.floor(value))) : this.qualityTier;
+    if (tier === this.qualityTier) return;
+    this.qualityTier = tier;
+    this.resize();
   }
 
   setGlow(value) {
     this.glow = Number.isFinite(value) ? Math.max(0, Math.min(2, value)) : 1;
-    this.bloom.enabled = this.glow > 0;
+    if (this.bloom) this.bloom.enabled = !this.lowPower && this.glow > 0;
   }
 
   render({ dt, time, level, bands, motion }) {
@@ -239,7 +264,7 @@ export class VoiceScene {
       this.wavePositions[offset + 2] = 0;
     }
     this.wave.geometry.attributes.position.needsUpdate = true;
-    this.bloom.strength = (0.52 + level * 0.22) * this.glow;
+    if (this.bloom) this.bloom.strength = (0.52 + level * 0.22) * this.glow;
     if (this.transparent) this.renderer.render(this.scene, this.camera);
     else this.composer.render();
     this.frame++;

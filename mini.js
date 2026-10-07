@@ -13,8 +13,10 @@ window.addEventListener('pagehide', () => audio.stop(false));
 const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 let previous = performance.now(), time = 0, level = 0;
 const bands = new Float32Array(96);
+document.addEventListener('visibilitychange', () => { previous = performance.now(); });
 function frame(now) {
   requestAnimationFrame(frame);
+  if (document.hidden) return;
   if (now - previous < FRAME_INTERVAL_MS) return;
   const dt = Math.min(0.08, (now - previous) / 1000); previous = now; time += dt;
   const sample = audio.sample();
