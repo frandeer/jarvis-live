@@ -5,7 +5,9 @@ import { ActivityFeed, coreCaption, mixLevels } from './activity.js';
 import { readResume, clearResume, saveResume } from './resume-state.js';
 import { clockParts, taskIcon, TextTyper, microphoneMeter } from './presentation.js';
 import { renderUsage } from './usage.js';
+import { nextQuietSince, shouldSkipIdleFrame } from './render-timing.js';
 
+const SILENT_SAMPLE = Object.freeze({ rms: 0, bands: new Float32Array(96) });
 const $ = id => document.getElementById(id);
 const prefersReduced = matchMedia('(prefers-reduced-motion: reduce)');
 const coreTyper = new TextTyper($('core-word'), () => prefersReduced.matches);
@@ -14,6 +16,13 @@ const detailTyper = new TextTyper($('task-summary'), () => prefersReduced.matche
 let lastIcon = '';
 let sessionAttempt = 0;
 let startingSession = false;
+let renderRevision = 0;
+function wakeRendering() { renderRevision++; }
+document.addEventListener('input', wakeRendering);
+document.addEventListener('click', wakeRendering);
+document.addEventListener('fullscreenchange', wakeRendering);
+window.addEventListener('resize', wakeRendering);
+prefersReduced.addEventListener('change', wakeRendering);
 const micBars = Array.from({ length: 28 }, () => { const bar = document.createElement('i'); $('mic-bars').append(bar); return bar; });
 const state = { mode: 'idle', level: 0, bands: new Float32Array(96), gain: 1.8, softness: 0.65, motion: !prefersReduced.matches, peak: -100, micEnabled: false, micPending: false, micLevel: 0, micMeter: 0, appLevel: 0 };
 const mic = new Microphone(() => {
@@ -47,6 +56,7 @@ const appAudio = new AppAudio(packet => {
 let pendingTaskScroll = false;
 let autoFollowUntil = 0;
 const activity = new ActivityFeed(event => {
+  wakeRendering();
   const item = document.createElement('li'); item.dataset.status = event.status;
   const time = document.createElement('time');
   time.textContent = new Date(event.updatedAt).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit', hour12: true });
@@ -105,6 +115,7 @@ function updateMicUI() {
   icon('mic-quick', state.micEnabled ? 'mic-off' : state.micPending ? 'x' : 'mic');
 }
 function setMode(mode) {
+  wakeRendering();
   state.mode = mode;
   state.peak = -100;
   $('state-label').textContent = { idle: 'STANDBY', requesting: 'CONNECTING', live: 'LIVE INPUT', demo: 'DEMO SIGNAL', appconnecting: 'CONNECTING', app: 'APP AUDIO' }[mode];
@@ -293,12 +304,21 @@ appAudio.availability().then(available => {
 }).catch(() => { $('app-audio').disabled = $('quick-connect').disabled = true; $('app-audio').title = $('quick-connect').title = '로컬 서버를 다시 시작해 주세요.'; });
 
 let previous = performance.now(), elapsed = 0, uiElapsed = 0;
+let quietSince = null, lastRenderRevision = renderRevision;
 function frame(now) {
   requestAnimationFrame(frame);
+  // Keep checking input on skipped frames so fresh sound wakes the next render.
+  const micSample = state.micEnabled ? mic.sample() : SILENT_SAMPLE;
+  const appSample = state.mode === 'app' ? appAudio.sample() : SILENT_SAMPLE;
+  const inputRms = Math.max(micSample.rms * 6, appSample.rms);
+  const inputTarget = Math.min(1, Math.max(0, inputRms - 0.003) * state.gain * 4.5);
+  const transitioning = startingSession || state.micPending || state.mode === 'requesting' || state.mode === 'appconnecting' || state.mode === 'demo'
+    || $('core-word').classList.contains('typing') || $('task-state').classList.contains('typing') || $('task-summary').classList.contains('typing');
+  quietSince = nextQuietSince(now, Math.max(inputTarget, state.level, state.micLevel, state.appLevel), transitioning, renderRevision !== lastRenderRevision, quietSince);
+  lastRenderRevision = renderRevision;
+  if (shouldSkipIdleFrame(now, previous, quietSince)) return;
   const dt = Math.min(0.08, (now - previous) / 1000);
   previous = now; elapsed += dt; uiElapsed += dt;
-  const micSample = state.micEnabled ? mic.sample() : { rms: 0, bands: new Float32Array(96) };
-  const appSample = state.mode === 'app' ? appAudio.sample() : { rms: 0, bands: new Float32Array(96) };
   let sample = mixLevels(micSample, appSample);
   state.micLevel = smoothValue(state.micLevel, Math.min(1, Math.max(0, micSample.rms * 6 - 0.003) * state.gain * 4.5), dt, state.softness);
   state.micMeter = smoothValue(state.micMeter, microphoneMeter(micSample.rms), dt, 0.3);
@@ -308,7 +328,7 @@ function frame(now) {
     sample.rms = phrase * 0.15;
     sample.bands = Float32Array.from({ length: 96 }, (_, i) => phrase * (0.35 + 0.65 * Math.sin(i * 0.13 + elapsed * 2) ** 2) * Math.exp(-i / 105));
   }
-  const visualRms = state.mode === 'demo' ? sample.rms : Math.max(micSample.rms * 6, appSample.rms);
+  const visualRms = state.mode === 'demo' ? sample.rms : inputRms;
   const target = Math.min(1, Math.max(0, visualRms - 0.003) * state.gain * 4.5);
   state.level = smoothValue(state.level, target, dt, state.softness);
   for (let i = 0; i < 96; i++) {

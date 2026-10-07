@@ -18,7 +18,7 @@ export class VoiceScene {
     this.glow = 1;
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: transparent, powerPreference: 'high-performance' });
     this.renderer.setClearColor(0x000000, transparent ? 0 : 1);
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.domElement.setAttribute('aria-hidden', 'true');
     container.append(this.renderer.domElement);
@@ -104,18 +104,31 @@ export class VoiceScene {
   }
 
   buildBars() {
-    this.bars = [];
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(144 * 4 * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    const colors = new Float32Array(144 * 4 * 4);
+    const indices = new Uint16Array(144 * 6);
+    this.barAngles = new Float64Array(144 * 2);
     for (let i = 0; i < 144; i++) {
       const a = i / 144 * TAU;
       const b = a + TAU / 144 * 0.76;
-      const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3));
-      geometry.setIndex([0, 1, 2, 0, 2, 3]);
-      const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: cyan, opacity: 0.35, transparent: true, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
-      mesh.userData.angles = [a, b];
-      this.root.add(mesh);
-      this.bars.push(mesh);
+      this.barAngles[i * 2] = a; this.barAngles[i * 2 + 1] = b;
+      const vertex = i * 4, index = i * 6;
+      indices[index] = vertex; indices[index + 1] = vertex + 1; indices[index + 2] = vertex + 2;
+      indices[index + 3] = vertex; indices[index + 4] = vertex + 2; indices[index + 5] = vertex + 3;
+      for (let j = 0; j < 4; j++) {
+        const offset = (vertex + j) * 4;
+        colors[offset] = colors[offset + 1] = colors[offset + 2] = 1;
+        colors[offset + 3] = 0.35;
+      }
     }
+    geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 4).setUsage(THREE.DynamicDrawUsage));
+    // Fixed maximum radius avoids stale bounds as the bars expand after the first frame.
+    geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 2.79);
+    // Coplanar quads need no separate back/front passes; keep both faces visible in one draw.
+    this.bars = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: cyan, opacity: 1, vertexColors: true, transparent: true, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    this.root.add(this.bars);
     const geo = new THREE.BufferGeometry();
     this.wavePositions = new Float32Array(257 * 3);
     geo.setAttribute('position', new THREE.BufferAttribute(this.wavePositions, 3));
@@ -138,7 +151,7 @@ export class VoiceScene {
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     geometry.setAttribute('weight', new THREE.Float32BufferAttribute(weights, 1));
     this.coreMaterial = new THREE.ShaderMaterial({
-      uniforms: { time: { value: 0 }, energy: { value: 0 }, pixelRatio: { value: Math.min(devicePixelRatio, 1.75) }, color: { value: new THREE.Color(silver) } },
+      uniforms: { time: { value: 0 }, energy: { value: 0 }, pixelRatio: { value: this.renderer.getPixelRatio() }, color: { value: new THREE.Color(silver) } },
       vertexShader: `attribute float weight; uniform float time; uniform float energy; uniform float pixelRatio; varying float alpha;
         void main(){ vec3 p=position; float ripple=sin(p.y*7.0+time*1.6+p.x*3.0)*energy*0.045; p*=1.0+ripple; vec4 view=modelViewMatrix*vec4(p,1.0); gl_Position=projectionMatrix*view; float front=clamp((p.z+1.8)/3.6,0.0,1.0); gl_PointSize=(0.8+weight*0.85+energy*0.5)*pixelRatio; alpha=(0.15+front*0.55)*weight; }`,
       fragmentShader: `uniform vec3 color; varying float alpha; void main(){float d=length(gl_PointCoord-0.5); if(d>0.5)discard; float a=1.0-smoothstep(0.18,0.5,d); gl_FragColor=vec4(color,alpha*a);}`,
@@ -198,26 +211,32 @@ export class VoiceScene {
     this.coreMaterial.uniforms.time.value = motion ? time : 0;
     this.coreMaterial.uniforms.energy.value = level;
     this.gauge.geometry.setDrawRange(0, Math.max(6, Math.floor((0.08 + level * 0.92) * this.gaugeSegments / 6) * 6));
-    for (let i = 0; i < this.bars.length; i++) {
+    const vertices = this.bars.geometry.attributes.position;
+    const colors = this.bars.geometry.attributes.color;
+    for (let i = 0; i < 144; i++) {
       // Mirrored frequency distribution keeps the circular envelope visually balanced.
       const band = bands[Math.floor((i < 72 ? i : 143 - i) / 72 * 96)] || 0;
       const amplitude = Math.min(1, band * 0.75 + level * 0.35);
-      const mesh = this.bars[i];
-      const [a, b] = mesh.userData.angles;
+      const a = this.barAngles[i * 2], b = this.barAngles[i * 2 + 1];
       const inner = 2.38, outer = 2.49 + amplitude * 0.29;
-      const vertices = mesh.geometry.attributes.position;
-      vertices.setXYZ(0, Math.cos(a) * inner, Math.sin(a) * inner, 0);
-      vertices.setXYZ(1, Math.cos(b) * inner, Math.sin(b) * inner, 0);
-      vertices.setXYZ(2, Math.cos(b) * outer, Math.sin(b) * outer, 0);
-      vertices.setXYZ(3, Math.cos(a) * outer, Math.sin(a) * outer, 0);
-      vertices.needsUpdate = true;
-      mesh.material.opacity = 0.15 + amplitude * 0.7;
+      const vertex = i * 4;
+      vertices.setXYZ(vertex, Math.cos(a) * inner, Math.sin(a) * inner, 0);
+      vertices.setXYZ(vertex + 1, Math.cos(b) * inner, Math.sin(b) * inner, 0);
+      vertices.setXYZ(vertex + 2, Math.cos(b) * outer, Math.sin(b) * outer, 0);
+      vertices.setXYZ(vertex + 3, Math.cos(a) * outer, Math.sin(a) * outer, 0);
+      const opacity = 0.15 + amplitude * 0.7;
+      for (let j = 0; j < 4; j++) colors.array[(vertex + j) * 4 + 3] = opacity;
     }
+    vertices.needsUpdate = true;
+    colors.needsUpdate = true;
     for (let i = 0; i <= 256; i++) {
       const a = i / 256 * TAU;
       const band = bands[Math.floor(i % 256 / 256 * 96)] || 0;
       const radius = 1.93 + band * 0.07;
-      this.wavePositions.set([Math.cos(a) * radius, Math.sin(a) * radius, 0], i * 3);
+      const offset = i * 3;
+      this.wavePositions[offset] = Math.cos(a) * radius;
+      this.wavePositions[offset + 1] = Math.sin(a) * radius;
+      this.wavePositions[offset + 2] = 0;
     }
     this.wave.geometry.attributes.position.needsUpdate = true;
     this.bloom.strength = (0.52 + level * 0.22) * this.glow;
