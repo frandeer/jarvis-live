@@ -5,7 +5,7 @@ import { ActivityFeed, coreCaption, mixLevels } from './activity.js';
 import { readResume, clearResume, saveResume } from './resume-state.js';
 import { clockParts, taskIcon, TextTyper, microphoneMeter } from './presentation.js';
 import { renderUsage } from './usage.js';
-import { nextQuietSince, isIdleThrottled, shouldSkipFrame, nextActiveFrameTime, nextAdaptiveQuality, ACTIVE_FRAME_INTERVAL_MS, FRAME_INTERVAL_MS } from './render-timing.js';
+import { nextQuietSince, isIdleThrottled, shouldSkipFrame, nextActiveFrameTime, createRefreshTiming, resetRefreshTiming, updateRefreshTiming, nextAdaptiveQuality, resetAdaptiveQuality, ACTIVE_FRAME_INTERVAL_MS, FRAME_INTERVAL_MS } from './render-timing.js';
 
 const SILENT_SAMPLE = Object.freeze({ rms: 0, bands: new Float32Array(96) });
 const $ = id => document.getElementById(id);
@@ -314,9 +314,22 @@ appAudio.availability().then(available => {
 let previous = performance.now(), elapsed = 0, uiElapsed = 0;
 let quietSince = null, lastRenderRevision = renderRevision;
 let activePrevious = previous;
+const refreshTiming = createRefreshTiming();
 let adaptiveQuality = null;
+let drawingWidth = visual?.container.clientWidth ?? 0, drawingHeight = visual?.container.clientHeight ?? 0;
+let drawingRatio = window.devicePixelRatio;
+function resetDrawingTiming() {
+  const width = visual?.container.clientWidth ?? 0, height = visual?.container.clientHeight ?? 0;
+  if (width === drawingWidth && height === drawingHeight && window.devicePixelRatio === drawingRatio) return;
+  drawingWidth = width; drawingHeight = height; drawingRatio = window.devicePixelRatio;
+  adaptiveQuality = resetAdaptiveQuality(adaptiveQuality, visual?.qualityTier ?? adaptiveQuality?.tier ?? 0);
+  if (visual && adaptiveQuality.tier !== visual.qualityTier) visual.setQualityTier(adaptiveQuality.tier);
+}
+window.addEventListener('resize', resetDrawingTiming);
+if (visual) new ResizeObserver(resetDrawingTiming).observe(visual.container);
 document.addEventListener('visibilitychange', () => {
   previous = activePrevious = performance.now(); quietSince = null; uiElapsed = 0;
+  resetRefreshTiming(refreshTiming);
   adaptiveQuality = nextAdaptiveQuality(adaptiveQuality, previous, { visible: false, tier: visual?.qualityTier });
   if (document.hidden) return;
   wakeRendering(); pollActivity(); updateClock(); refreshUsage();
@@ -324,6 +337,8 @@ document.addEventListener('visibilitychange', () => {
 function frame(now) {
   requestAnimationFrame(frame);
   if (document.hidden) return;
+  if (window.devicePixelRatio !== drawingRatio) resetDrawingTiming();
+  updateRefreshTiming(refreshTiming, now);
   // Keep checking input on skipped frames so fresh sound wakes the next render.
   const micSample = state.micEnabled ? mic.sample() : SILENT_SAMPLE;
   const appSample = state.mode === 'app' ? appAudio.sample() : SILENT_SAMPLE;
@@ -338,7 +353,8 @@ function frame(now) {
     activePrevious = previous;
     adaptiveQuality = nextAdaptiveQuality(adaptiveQuality, now, { active: false, tier: visual?.qualityTier });
   }
-  const minInterval = visual?.lowPower ? FRAME_INTERVAL_MS : ACTIVE_FRAME_INTERVAL_MS;
+  // A 15ms cap judders 72-100Hz screens; it stays on until the refresh estimate proves it unnecessary.
+  const minInterval = visual?.lowPower ? FRAME_INTERVAL_MS : refreshTiming.capped ? ACTIVE_FRAME_INTERVAL_MS : 0;
   if (shouldSkipFrame(now, previous, quietSince, minInterval, activePrevious)) return;
   activePrevious = active && !visual?.lowPower ? nextActiveFrameTime(now, activePrevious) : now;
   const dt = Math.min(0.08, (now - previous) / 1000);
@@ -362,7 +378,7 @@ function frame(now) {
   visual?.render({ dt, time: elapsed, level: state.level, bands: state.bands, motion: state.motion });
   if (visual && !visual.transparent && !visual.lost) {
     adaptiveQuality = nextAdaptiveQuality(adaptiveQuality, now, { active, tier: visual.qualityTier });
-    if (adaptiveQuality.tier > visual.qualityTier) visual.setQualityTier(adaptiveQuality.tier);
+    if (adaptiveQuality.tier !== visual.qualityTier) visual.setQualityTier(adaptiveQuality.tier);
   }
   if (uiElapsed > 0.08) {
     const db = sample.rms > 0.00001 ? 20 * Math.log10(sample.rms) : -100;
