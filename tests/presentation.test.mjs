@@ -1,7 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { taskIcon, clockParts, microphoneMeter } from '../presentation.js';
+import { taskIcon, clockParts, microphoneMeter, renderTaskHistory } from '../presentation.js';
 import { usageWindows, resetCountdown } from '../usage.js';
+
+test('Task history excludes the current record and animates the previous one only on a new record', () => {
+  const document = { createElement: tag => ({ tag, dataset: {}, children: [], append(...children) { this.children.push(...children); } }) };
+  const container = { ownerDocument: document, scrollTop: 30, replaceChildren(...children) { this.children = children; } };
+  const base = { status: 'working', detail: '기록 설명', updatedAt: Date.now() };
+  const older = { ...base, id: 'older', keyword: '이전 작업' };
+  const current = { ...base, id: 'current', keyword: '현재 작업' };
+  const sameTitle = { ...base, id: 'distinct', keyword: '현재 작업' };
+  renderTaskHistory(container, [current, older], null);
+  assert.deepEqual(container.children.map(item => item.children[1].textContent), ['이전 작업']);
+  assert.equal(container.children[0].dataset.entering, undefined);
+  renderTaskHistory(container, [sameTitle, current, { ...sameTitle, status: 'complete' }, older], current);
+  assert.deepEqual(container.children.map(item => item.children[1].textContent), ['현재 작업', '이전 작업']);
+  assert.equal(container.children[0].dataset.entering, 'true');
+  assert.equal(container.scrollTop, 0);
+  container.scrollTop = 30;
+  renderTaskHistory(container, [{ ...sameTitle, status: 'complete' }, current, older], sameTitle);
+  assert.equal(container.children[0].dataset.entering, undefined);
+  assert.equal(container.scrollTop, 30);
+  assert.match(container.children[0].children[0].dateTime, /^\d{4}-/);
+});
 
 test('Icons use explicit activity metadata, not guessed speech content', () => {
   assert.equal(taskIcon({ kind: 'listening' }, null), 'mic');

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
-import { effectivePixelRatio, isSoftwareRenderer } from '../render-quality.js';
+import { effectivePixelRatio, isSoftwareRenderer, MSAA_PIXEL_BUDGET, supportedMsaaSamples } from '../render-quality.js';
 
 // Minimal data-only Three adapters keep geometry tests independent of WebGL and browser APIs.
 class BufferAttribute {
@@ -25,15 +25,20 @@ class Material {
 class Renderer {
   static rendererName = 'Intel UHD Graphics';
   static extension = true;
+  static colorSamples = [4, 2];
+  static depthSamples = [4, 2];
   constructor(options) {
     this.options = options; this.pixelRatio = 1; this.listeners = {}; this.renderCount = 0;
     this.domElement = { setAttribute() {}, addEventListener: (name, callback) => { this.listeners[name] = callback; } };
   }
   getContext() {
-    return { getExtension: () => {
+    return { RENDERBUFFER: 1, RGBA16F: 2, DEPTH_COMPONENT24: 3, SAMPLES: 4,
+      getExtension: name => {
+      if (name === 'EXT_color_buffer_float') return true;
       if (Renderer.extension === 'throw') throw new Error('Extension blocked');
       return Renderer.extension ? { UNMASKED_RENDERER_WEBGL: 123 } : null;
-    }, getParameter: () => Renderer.rendererName };
+    }, getParameter: () => Renderer.rendererName,
+    getInternalformatParameter: (_target, format) => format === 2 ? Renderer.colorSamples : Renderer.depthSamples };
   }
   setClearColor() {}
   setPixelRatio(ratio) { this.pixelRatio = ratio; }
@@ -43,7 +48,11 @@ class Renderer {
 }
 class Composer {
   static count = 0;
-  constructor(renderer) { Composer.count++; this.ratio = renderer.getPixelRatio(); this.passes = []; this.renderCount = 0; }
+  constructor(renderer) {
+    Composer.count++; this.ratio = renderer.getPixelRatio(); this.passes = []; this.renderCount = 0;
+    this.readBuffer = { samples: 0, disposals: 0, dispose() { this.disposals++; } };
+    this.writeBuffer = { samples: 0 };
+  }
   addPass(pass) { this.passes.push(pass); }
   setPixelRatio(ratio) { this.ratio = ratio; }
   setSize(width, height) { this.size = [width * this.ratio, height * this.ratio]; }
@@ -63,7 +72,7 @@ const THREE = {
 };
 const source = await readFile(new URL('../scene.js', import.meta.url), 'utf8');
 const VoiceScene = runInNewContext(source.replace(/^import .*;\n/gm, '').replace('export class VoiceScene', 'class VoiceScene') + '\nVoiceScene;', {
-  THREE, Float32Array, Float64Array, Uint16Array, effectivePixelRatio, isSoftwareRenderer, devicePixelRatio: 2,
+  THREE, Float32Array, Float64Array, Uint16Array, effectivePixelRatio, isSoftwareRenderer, MSAA_PIXEL_BUDGET, supportedMsaaSamples, devicePixelRatio: 2,
   EffectComposer: Composer, RenderPass: class {}, UnrealBloomPass: class {}, OutputPass: class {},
   ResizeObserver: class { constructor(callback) { this.callback = callback; } observe() {} },
 });
@@ -75,8 +84,8 @@ class ConstructorScene extends VoiceScene {
   buildNetwork() {}
 }
 
-function constructScene(options) {
-  return new ConstructorScene({ append() {}, getBoundingClientRect: () => ({ width: 3840, height: 2160 }) }, options);
+function constructScene(options, { width = 3840, height = 2160 } = {}) {
+  return new ConstructorScene({ append() {}, getBoundingClientRect: () => ({ width, height }) }, options);
 }
 
 function makeScene() {
@@ -88,7 +97,7 @@ function makeScene() {
   scene.coreMaterial = { uniforms: { time: {}, energy: {} } };
   scene.gauge = { geometry: { setDrawRange() {} } }; scene.gaugeSegments = 60;
   scene.bloom = {}; scene.composer = { render() {} };
-  scene.angle = 0; scene.frame = 0; scene.glow = 1;
+  scene.angle = 0; scene.frame = 0; scene.glow = 1; scene.displayPixelRatio = 2;
   return { scene, children };
 }
 
@@ -167,24 +176,26 @@ test('Every resize leaves bloom at the composer device resolution', () => {
   scene.camera = { updateProjectionMatrix() {} };
   scene.qualityTier = 0;
   scene.coreMaterial = { uniforms: { pixelRatio: {} } };
-  let ratio = 1.5;
+  let ratio = 2;
   scene.renderer = { getPixelRatio: () => ratio, setPixelRatio: value => { ratio = value; calls.push(['rendererRatio', value]); }, setSize: (...args) => calls.push(['renderer', ...args]) };
   scene.bloom = { setSize: (...args) => calls.push(['bloom', ...args]) };
   let composerRatio = ratio;
   scene.composer = {
+    readBuffer: { samples: 2, dispose: () => calls.push(['dispose']) },
     setPixelRatio: value => { composerRatio = value; calls.push(['composerRatio', value]); },
     setSize: (w, h) => { calls.push(['composer', w, h]); scene.bloom.setSize(w * composerRatio, h * composerRatio); },
   };
+  scene.msaaSamples = 2;
   for (const size of [[800, 600], [320, 480]]) {
     [width, height] = size; calls.length = 0;
     scene.resize();
-    assert.deepEqual(calls, [['renderer', width, height, false], ['composer', width, height], ['bloom', width * 1.5, height * 1.5]]);
+    assert.deepEqual(calls, [['renderer', width, height, false], ['composer', width, height], ['bloom', width * 2, height * 2]]);
     assert.equal(scene.coreMaterial.uniforms.pixelRatio.value, ratio);
   }
-  // Tier 0 has no pixel budget: a 4K canvas keeps the original 1.5 ratio.
+  // A very large canvas keeps native 1x resolution and drops MSAA to bound its cost.
   width = 3840; height = 2160; calls.length = 0; scene.resize();
-  assert.deepEqual(calls, [['renderer', width, height, false], ['composer', width, height], ['bloom', width * 1.5, height * 1.5]]);
-  assert.equal(scene.coreMaterial.uniforms.pixelRatio.value, 1.5);
+  assert.deepEqual(calls, [['dispose'], ['rendererRatio', 1], ['composerRatio', 1], ['renderer', width, height, false], ['composer', width, height], ['bloom', width, height]]);
+  assert.equal(scene.coreMaterial.uniforms.pixelRatio.value, 1);
   calls.length = 0; scene.setQualityTier(2);
   assert.equal(scene.qualityTier, 2);
   assert.equal(ratio, 0.5); assert.equal(composerRatio, 0.5);
@@ -219,13 +230,60 @@ test('Unavailable debug extension is hardware; hardware glow and quality stay co
     Renderer.extension = extension;
     const scene = constructScene();
     assert.equal(scene.lowPower, false); assert.equal(scene.qualityTier, 0);
-    assert.equal(scene.renderer.getPixelRatio(), 1.5);
+    assert.equal(scene.renderer.getPixelRatio(), 1);
     assert.equal(scene.bloom.enabled, true);
     scene.setGlow(0); assert.equal(scene.bloom.enabled, false);
     scene.setGlow(1); assert.equal(scene.bloom.enabled, true);
     scene.setQualityTier(1); assert.equal(scene.qualityTier, 1);
     assert.equal(scene.coreMaterial.uniforms.pixelRatio.value, scene.renderer.getPixelRatio());
   }
+});
+
+test('Scene MSAA is enabled only for the stable read buffer and recreated on tier or size changes', () => {
+  const scene = constructScene(undefined, { width: 1000, height: 800 });
+  const target = scene.composer.readBuffer;
+  assert.equal(scene.renderer.getPixelRatio(), 2);
+  assert.equal(target.samples, 2);
+  assert.equal(scene.composer.writeBuffer.samples, 0);
+  assert.equal(scene.composer.passes.at(-1).needsSwap, false);
+  assert.equal(target.disposals, 1);
+  scene.resize();
+  assert.equal(target.disposals, 1);
+  scene.setQualityTier(1);
+  assert.equal(target.samples, 0);
+  assert.equal(target.disposals, 2);
+  assert.equal(scene.renderer.getPixelRatio(), 1.5);
+  scene.setQualityTier(0);
+  assert.equal(target.samples, 2);
+  assert.equal(target.disposals, 3);
+  scene.container.getBoundingClientRect = () => ({ width: 3840, height: 2160 });
+  scene.resize();
+  assert.equal(target.samples, 0);
+  assert.equal(target.disposals, 4);
+  scene.container.getBoundingClientRect = () => ({ width: 1000, height: 800 });
+  scene.resize();
+  assert.equal(target.samples, 2);
+  assert.equal(target.disposals, 5);
+});
+
+test('A DPR change resizes on the next frame even if the CSS size is unchanged', () => {
+  for (const transparent of [false, true]) {
+    const { scene } = makeScene();
+    scene.transparent = transparent;
+    if (transparent) scene.renderer = { render() {} };
+    scene.displayPixelRatio = 1;
+    let resizes = 0;
+    scene.resize = () => { resizes++; scene.displayPixelRatio = 2; };
+    const frame = { dt: 0.03, time: 1, level: 0, bands: [], motion: false };
+    scene.render(frame); scene.render(frame);
+    assert.equal(resizes, 1);
+  }
+});
+
+test('A canvas at the calculated pixel budget keeps MSAA despite floating-point rounding', () => {
+  const scene = constructScene(undefined, { width: 1580, height: 1080 });
+  assert.ok(scene.renderer.getPixelRatio() < 2);
+  assert.equal(scene.composer.readBuffer.samples, 2);
 });
 
 test('Transparent mini stays tier zero, keeps antialias and never constructs composer/bloom', () => {

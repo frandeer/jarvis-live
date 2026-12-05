@@ -3,7 +3,7 @@ import { VoiceScene } from './scene.js';
 import { AppAudio } from './app-audio.js';
 import { ActivityFeed, coreCaption, mixLevels } from './activity.js';
 import { readResume, clearResume, saveResume } from './resume-state.js';
-import { clockParts, taskIcon, TextTyper, microphoneMeter } from './presentation.js';
+import { clockParts, taskIcon, TextTyper, microphoneMeter, renderTaskHistory } from './presentation.js';
 import { renderUsage } from './usage.js';
 import { nextQuietSince, isIdleThrottled, shouldSkipFrame, nextActiveFrameTime, createRefreshTiming, resetRefreshTiming, updateRefreshTiming, nextAdaptiveQuality, resetAdaptiveQuality, ACTIVE_FRAME_INTERVAL_MS, FRAME_INTERVAL_MS } from './render-timing.js';
 
@@ -53,23 +53,10 @@ const appAudio = new AppAudio(packet => {
     appAudio.stop(); setMode(state.micEnabled ? 'live' : 'idle');
   } else if (packet.phase === 'stopped' || packet.phase === 'idle') { clearResume(sessionStorage); appAudio.stop(false); setMode(state.micEnabled ? 'live' : 'idle'); }
 });
-let pendingTaskScroll = false;
-let autoFollowUntil = 0;
-const activity = new ActivityFeed(event => {
+const activity = new ActivityFeed((events, previousLatest) => {
   wakeRendering();
-  const item = document.createElement('li'); item.dataset.status = event.status;
-  const time = document.createElement('time');
-  time.textContent = new Date(event.updatedAt).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit', hour12: true });
-  const title = document.createElement('strong'); title.textContent = event.keyword;
-  const detail = document.createElement('p'); detail.textContent = event.detail;
-  item.append(time, title, detail); $('task-feed').append(item);
-  while ($('task-feed').children.length > 20) $('task-feed').firstElementChild.remove();
-  pendingTaskScroll = true;
-  autoFollowUntil = performance.now() + 2000;
+  renderTaskHistory($('task-feed'), events, previousLatest);
 });
-new ResizeObserver(() => {
-  if (performance.now() < autoFollowUntil) $('task-feed').scrollTop = $('task-feed').scrollHeight;
-}).observe($('task-feed'));
 let visual;
 try {
   visual = new VoiceScene($('scene'));
@@ -295,7 +282,6 @@ window.addEventListener('pageshow', event => { if (event.persisted) restoreAppAu
 navigator.mediaDevices?.addEventListener('devicechange', refreshDevices);
 updateMotion();
 refreshDevices();
-window.addEventListener('resize', () => { pendingTaskScroll = true; });
 function pollActivity() { if (!document.hidden) activity.poll(); }
 pollActivity();
 setInterval(pollActivity, 1000);
@@ -411,7 +397,6 @@ function frame(now) {
       bar.style.transform = `scaleY(${0.08 + Math.sqrt(energy) * 0.92})`;
       bar.style.opacity = state.micEnabled ? String(0.3 + energy * 0.7) : '0.2';
     });
-    if (pendingTaskScroll) { $('task-feed').scrollTop = $('task-feed').scrollHeight; pendingTaskScroll = false; }
   }
 }
 requestAnimationFrame(frame);

@@ -3,7 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { effectivePixelRatio, isSoftwareRenderer } from './render-quality.js';
+import { effectivePixelRatio, isSoftwareRenderer, MSAA_PIXEL_BUDGET, supportedMsaaSamples } from './render-quality.js';
 
 const TAU = Math.PI * 2;
 const ice = 0x93e9f4, cyan = 0x43c4e2, silver = 0xc4dce3, gold = 0xe0cb76;
@@ -19,11 +19,13 @@ export class VoiceScene {
     this.glow = 1;
     this.renderer = new THREE.WebGLRenderer({ antialias: transparent, alpha: transparent, powerPreference: 'high-performance' });
     this.lowPower = false;
+    this.msaaSamples = 0;
     try {
       const context = this.renderer.getContext();
       const info = context.getExtension('WEBGL_debug_renderer_info');
       this.lowPower = !!info && isSoftwareRenderer(context.getParameter(info.UNMASKED_RENDERER_WEBGL));
     } catch {}
+    if (!this.lowPower && !transparent) this.msaaSamples = supportedMsaaSamples(this.renderer.getContext());
     this.qualityTier = this.lowPower && !transparent ? 2 : 0;
     this.renderer.setClearColor(0x000000, transparent ? 0 : 1);
     const { width, height } = container.getBoundingClientRect();
@@ -49,7 +51,11 @@ export class VoiceScene {
       this.composer.addPass(new RenderPass(this.scene, this.camera));
       this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.64, 0.45, 0.65);
       this.composer.addPass(this.bloom);
-      this.composer.addPass(new OutputPass());
+      const output = new OutputPass();
+      // RenderPass and Bloom do not swap buffers, and OutputPass goes to screen.
+      // Keeping the read buffer stable lets only that scene buffer carry MSAA.
+      output.needsSwap = false;
+      this.composer.addPass(output);
       this.setGlow(this.glow);
     }
     this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -198,12 +204,23 @@ export class VoiceScene {
   resize() {
     const { width, height } = this.container.getBoundingClientRect();
     if (!width || !height) return;
+    this.displayPixelRatio = devicePixelRatio;
     const aspect = width / height;
     const h = aspect < 1 ? 8.9 / aspect : 8.9;
     this.camera.left = -h * aspect / 2; this.camera.right = h * aspect / 2;
     this.camera.top = h / 2; this.camera.bottom = -h / 2;
     this.camera.updateProjectionMatrix();
     const ratio = effectivePixelRatio(this.qualityTier, devicePixelRatio, width, height);
+    if (this.composer) {
+      const target = this.composer.readBuffer;
+      const pixels = Math.floor(width * ratio) * Math.floor(height * ratio);
+      const samples = this.qualityTier === 0 && pixels <= MSAA_PIXEL_BUDGET ? this.msaaSamples : 0;
+      if (target.samples !== samples) {
+        target.samples = samples;
+        // A sample-count change must release the old framebuffer even if size is unchanged.
+        target.dispose();
+      }
+    }
     if (ratio !== this.renderer.getPixelRatio()) {
       this.renderer.setPixelRatio(ratio);
       this.composer?.setPixelRatio(ratio);
@@ -227,6 +244,8 @@ export class VoiceScene {
 
   render({ dt, time, level, bands, motion }) {
     if (this.lost) return;
+    // A window can move between displays without changing its CSS dimensions.
+    if (this.displayPixelRatio !== devicePixelRatio) this.resize();
     if (motion) this.angle += dt;
     this.orbit.rotation.z = this.angle * 0.022;
     this.innerOrbit.rotation.z = -this.angle * 0.032;

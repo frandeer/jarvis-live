@@ -24,21 +24,35 @@ export function coreCaption({ demo, micActive, appActive, micLevel, appLevel, re
   return { eyebrow: 'JARVIS', text: '연결 대기', kind: 'idle' };
 }
 
+export function sameActivity(first, second) {
+  if (!first || !second) return false;
+  if (first.id || second.id) return !!first.id && first.id === second.id;
+  return first.updatedAt === second.updatedAt && first.status === second.status
+    && first.keyword === second.keyword && first.detail === second.detail;
+}
+
 export class ActivityFeed {
-  constructor(onChange) { this.onChange = onChange; this.current = null; this.latest = null; this.seen = new Set(); this.pending = false; }
+  constructor(onChange) { this.onChange = onChange; this.current = null; this.latest = null; this.snapshot = null; this.pending = false; }
   async poll() {
     if (this.pending) return;
     this.pending = true;
     try {
       const response = await fetch('/activity/feed.json', { cache: 'no-store' });
-      const payload = response.ok ? await response.json() : { events: [] };
-      const events = Array.isArray(payload.events) ? payload.events.slice(-20).filter(event => validActivity(event, event.updatedAt) && event.updatedAt <= Date.now() + 5000) : [];
-      this.current = validActivity(events.at(-1));
-      this.latest = events.at(-1) || this.latest;
-      for (const event of events) {
-        if (!this.seen.has(event.id)) { this.seen.add(event.id); this.onChange(event); }
+      if (!response.ok) throw new Error('Activity feed unavailable');
+      const payload = await response.json();
+      const events = Array.isArray(payload.events) ? payload.events
+        .map((event, index) => ({ event, index }))
+        .filter(({ event }) => validActivity(event, event?.updatedAt) && event.updatedAt <= Date.now() + 5000)
+        .sort((first, second) => second.event.updatedAt - first.event.updatedAt || second.index - first.index)
+        .slice(0, 20).map(({ event }) => event) : [];
+      const previousLatest = this.latest;
+      this.current = validActivity(events[0]);
+      this.latest = events[0] || null;
+      const snapshot = JSON.stringify(events);
+      if (snapshot !== this.snapshot) {
+        this.snapshot = snapshot;
+        this.onChange(events, previousLatest);
       }
-      if (this.seen.size > 200) this.seen = new Set(events.map(event => event.id));
     } catch { this.current = null; }
     finally { this.pending = false; }
   }

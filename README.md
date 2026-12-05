@@ -2,7 +2,7 @@
 
 JARVIS Live is a local, audio-reactive dashboard. A circular Three.js visualizer responds to a microphone or to the output of one app you select on macOS. An optional task feed displays updates explicitly sent by an agent or a local script.
 
-![JARVIS Live dashboard with its circular visualizer and task panel](docs/demo.png)
+![JARVIS Live dashboard with its animated circular visualizer and task panel](docs/demo.gif)
 
 [한국어 시작 안내](QUICKSTART.ko.md)
 

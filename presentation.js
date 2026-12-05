@@ -1,3 +1,24 @@
+import { sameActivity } from './activity.js';
+
+export function renderTaskHistory(container, events, previousLatest) {
+  const latest = events[0];
+  const changedLatest = !!previousLatest && !!latest && !sameActivity(previousLatest, latest);
+  const items = events.slice(1).filter(event => !sameActivity(event, latest)).map(event => {
+    const item = container.ownerDocument.createElement('li');
+    item.dataset.status = event.status;
+    if (changedLatest && sameActivity(event, previousLatest)) item.dataset.entering = 'true';
+    const time = container.ownerDocument.createElement('time');
+    time.dateTime = new Date(event.updatedAt).toISOString();
+    time.textContent = new Date(event.updatedAt).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit', hour12: true });
+    const title = container.ownerDocument.createElement('strong'); title.textContent = event.keyword;
+    const detail = container.ownerDocument.createElement('p'); detail.textContent = event.detail;
+    item.append(time, title, detail);
+    return item;
+  });
+  container.replaceChildren(...items);
+  if (changedLatest) container.scrollTop = 0;
+}
+
 export function taskIcon(caption, activity) {
   if (caption.kind === 'listening') return 'mic';
   if (caption.kind === 'speaking' || caption.kind === 'duplex' || caption.kind === 'demo') return 'audio-lines';
