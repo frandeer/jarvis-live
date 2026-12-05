@@ -1,15 +1,14 @@
 import http from 'node:http';
-import { readFile } from 'node:fs/promises';
-import { dirname, resolve, extname, sep } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AudioBridge } from './bridge.mjs';
 import { ConnectionLease } from './connection-lease.mjs';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { startUsageRefresh } from './usage-refresh.mjs';
+import { serveStatic } from './static-files.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png' };
 const bridge = new AudioBridge(resolve(root, 'native-build/AION Audio Bridge.app/Contents/MacOS/AIONAudioBridge'));
 const clients = new Set();
 const lease = new ConnectionLease(() => bridge.stop());
@@ -77,13 +76,7 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     if (url.pathname.startsWith('/api/')) { json(res, 404, { error: 'Unknown endpoint' }); return; }
-    if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }
-    if (url.pathname.startsWith('/native') || ['/server.mjs', '/bridge.mjs', '/connection-lease.mjs'].includes(url.pathname)) { res.writeHead(404).end(); return; }
-    const path = resolve(root, '.' + decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname));
-    if (!path.startsWith(root + sep)) { res.writeHead(403).end(); return; }
-    const data = await readFile(path);
-    res.writeHead(200, { 'Content-Type': types[extname(path)] || 'application/octet-stream', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', 'Permissions-Policy': 'microphone=(self)' });
-    res.end(data);
+    await serveStatic(req, res, url, root);
   } catch { res.writeHead(404).end('Not found'); }
 });
 let port = Number(process.env.PORT || 4317);

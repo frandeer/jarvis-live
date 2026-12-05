@@ -1,89 +1,84 @@
 # JARVIS Live
 
-Previously called AION. Internal audio-bridge identifiers retain that name so existing macOS capture permissions are not needlessly reset.
+JARVIS Live is a local, audio-reactive dashboard. A circular Three.js visualizer responds to a microphone or to the output of one app you select on macOS. An optional task feed displays updates explicitly sent by an agent or a local script.
+
+![JARVIS Live dashboard with its circular visualizer and task panel](docs/demo.png)
 
 [한국어 시작 안내](QUICKSTART.ko.md)
 
-Live audio-reactive circular HUD inspired by the supplied reference: cyan segmented rings, a silver point-cloud sphere, radial frequency bars and a gold amplitude gauge. It can react to microphone input or the output audio of an explicitly selected Mac app. This remains a companion browser view, not an embedded Codex sprite pet. Existing AION and Loop pets are unchanged.
+The app was previously called AION. Some native identifiers and filenames retain that name to preserve existing macOS capture permissions.
 
-## Run
+## Try the demo
+
+The synthetic demo needs Node.js 20 or later, npm, and a browser with WebGL. It doesn't need a microphone, a Codex login, or the macOS audio bridge. Starting the server also attempts a local Codex CLI account-limit query; see [Codex usage](#codex-usage) for what this does and stores.
+
+Clone the repository or extract its ZIP, then run these commands from the project directory:
 
 ```sh
 npm ci
+npm start
+```
+
+Open the localhost URL printed in the terminal. Select **설정** (Settings), then **데모** (Demo). The rings and gauge respond to a generated signal; no audio input is used. Select **데모** again to stop it. Press Ctrl+C in the terminal to stop the server.
+
+The server listens on `127.0.0.1`, starting at port 4317 and trying the next port through 4340 if needed.
+
+## Use live audio
+
+For microphone input, select the microphone icon at the bottom of the dashboard and grant the browser permission. Select it again to stop. Settings contains input-device, sensitivity, smoothing and display controls.
+
+To visualize an app's output, you need macOS 14 or later and Xcode Command Line Tools or Xcode. Stop the server, build the native bridge and mini window for the architecture of the Node process, then restart:
+
+```sh
 npm run build:bridge
 npm start
 ```
 
-Open the localhost URL printed by the server. It binds only to `127.0.0.1`, starting at port 4317 and selecting the next available port if occupied.
+1. Open **설정** and select **앱 연결** (Connect app).
+2. Choose the app playing audio in the macOS system picker and respond to any capture-permission prompt.
+3. To stop app audio, select **연결 끊기** in Settings or use the audio bridge's menu-bar stop action.
 
-Click the lower microphone icon to enable local input, then grant browser permission. Click it again to stop. Its dedicated lower bar shows AION's microphone input, not proof of ChatGPT transcription. Demo mode generates a labeled synthetic signal and never uses the microphone. Gain, smoothing, device selection, ambient rotation, demo and mini-window controls are inside Settings. App connection, fullscreen and Settings remain as compact upper-right controls. Reduced-motion preferences disable ambient rotation and typing effects by default.
+Microphone and app audio can run independently or together. The top **시작** button requests microphone access and fullscreen, then opens the app picker once the microphone starts. **종료** stops both inputs when both are active. Switching to Demo also stops both. Audio from other sources within the selected app can move the visualizer; it does not identify a speaker or transcribe speech.
 
-Microphone input is analyzed in memory using Web Audio. There is no recording, upload, speech recognition, assistant response, analytics or remote asset request. Input is not connected to speakers. Switching to demo, cancelling permission, closing the page or stopping input releases audio tracks.
+The included `Start AION.command` launcher runs `npm ci` if the Three.js dependency is missing and builds the native programs if either executable is missing, then opens the browser. The source build uses an ad-hoc signature; it is not a notarized installer. Native build targets are `arm64` and `x86_64`; a successful build or synthetic test alone does not establish live capture compatibility on a particular Mac.
 
-## Connect Existing ChatGPT / Codex Voice Audio
+## Audio and privacy
 
-Requires macOS 14 or later. The included native helper was compiled for this Mac; rebuilding requires Xcode command-line tools. No API key or new AI voice session is used.
+Microphone samples are analyzed in the browser's memory and are not routed to speakers. The macOS bridge receives the selected app's audio in memory and sends RMS level and 96 frequency bands to the local Node process, which delivers them to the browser over localhost. Raw microphone and app audio are not recorded or uploaded. ScreenCaptureKit uses a system sharing picker, but the bridge registers only an audio output and receives no video buffers.
 
-1. Open JARVIS and click `시작` to request microphone, fullscreen and app audio together, or use the separate app connection control in Settings.
-2. In the macOS system picker, explicitly choose the app that is playing the voice conversation, such as Codex or ChatGPT. The picker only permits a single application, not the entire display. Follow any macOS capture-permission prompts yourself.
-3. Continue using the existing voice controls in that app. AION receives the selected app's output level and frequency bands. Its microphone stays off unless you separately enable the microphone button. The microphone and app-output paths can now run simultaneously; switching either off leaves the other running.
-4. Click `종료` to stop both inputs, disconnect app audio in Settings, switch to demo, or use the audio bridge's menu-bar stop action. Switching only the microphone does not stop app audio.
+The bridge starts only after an explicit app selection request. A selection times out after two minutes. A same-tab refresh can reattach an existing authorized capture during a short reconnect window; it cannot start a new one. When the last dashboard or mini-window connection closes, capture stops after a ten-second reconnect grace period. Explicit disconnection stops it immediately. Browser microphone access must be enabled again after a reload.
 
-ScreenCaptureKit uses a screen/audio selection UI, but this helper registers only an audio output. No video buffers are delivered to it. Raw PCM exists transiently in the helper's memory for Accelerate-based frequency analysis, then is discarded. Only RMS and 96 normalized frequency bands are sent to the Node parent over a private process pipe and delivered to the browser over localhost SSE. Nothing is recorded or uploaded. The page reports app audio, not inferred AI thinking or speaking states: other sounds from the same selected app can also move the gauge.
+## Task feed and mini window
 
-The helper never starts automatically at page load. Explicit app selection is required, selection times out after two minutes, and stale audio levels decay to silence. A same-tab refresh can reattach the exact already-authorized capture using short-lived session metadata; it cannot create a new capture. After the last dashboard or mini-window client disappears, capture stops following a ten-second reconnect grace period. Explicit Disconnect stops immediately. Browser microphone input still requires the microphone button after a page reload. Control requests require same-origin headers and a live UI event connection. The server binds only to loopback and does not serve the native executable over HTTP.
-
-## Dashboard and Mini Window
-
-The dashboard shows a local date and a twelve-hour clock with seconds. Current work summaries are pinned above a scrollable history; new entries auto-follow after the typing layout settles. Icons come from explicit work status and audio-input state, not inferred internal AI reasoning.
-
-The local service queries the logged-in Codex CLI's read-only account limits every minute while the dashboard is being viewed. It stores only normalized percentages, window durations and reset times, never account identifiers or tokens. The bar shows the last successful query time and reports refresh failures or stale snapshots. The live countdown uses the account-provided reset timestamp and never invents a full allowance after reset. A working, signed-in Codex CLI is needed; set `CODEX_BIN` before launching if automatic executable selection finds the wrong installation.
-
-After connecting app audio, open Settings and choose `미니 창`. A local floating Mac window shows only the gauge, can be dragged, and stays above ordinary app windows. Hover over its corner to close it; the menu-bar item also provides size controls. Mini reuses the existing app-audio capture without starting another one. While it remains open, it keeps that capture alive even if the main dashboard closes. The mini window currently mirrors app output only; browser microphone input is local to the dashboard.
-
-The local mini build uses a guarded private WebKit background-drawing toggle because macOS WKWebView's public under-page color does not by itself guarantee transparent content. This is a local experimental app, not an App Store-ready distribution. The native window and gauge have been opened visually; its live audio sync still needs checking after app selection.
-
-The center distinguishes microphone activity, app-output activity, both inputs and standby. These are signal observations, not speech transcription or speaker identification; loudspeaker audio may also be picked up by the microphone.
-
-The right panel contains compact, chronological AION work summaries and a separate collapsed connection log. These summaries come ONLY from explicit local task updates, not the private ChatGPT conversation or guessed audio meaning. The automatic ChatGPT task connection remains marked unlinked. This bridge does not access ChatGPT messages, internal reasoning, tools or account data.
-
-## Explicit Task Updates
-
-While doing work on this project, publish an actual current action using:
+The task panel shows explicit local updates, not information inferred from audio. For example, while checking the feed:
 
 ```sh
-npm run activity -- working "코드 수정 중" "마이크와 앱 출력이 함께 반응하도록 입력 처리를 변경합니다."
-npm run activity -- review "화면 검증 중" "중앙 문구와 오른쪽 요약의 표시를 확인합니다."
-npm run activity -- complete "수정 완료" "변경 사항과 검증 결과를 짧게 정리합니다."
+npm run activity -- working "화면 확인 중" "작업 알림 표시를 확인합니다."
+npm run activity -- complete "확인 완료" "작업 알림 표시 확인을 마쳤습니다."
 ```
 
-Allowed states: working, review, waiting, complete, error. Only concise facts should be published. The center drops stale working updates after 90 seconds and completion updates after 20 seconds; the latest 20 summaries remain as timestamped history. AION polls the local feed once per second. A task state is not inferred from silence. Other ChatGPT tasks do not automatically publish to this feed.
+The supported states are `working`, `review`, `waiting`, `complete` and `error`. The current working update expires after 90 seconds and a completion update after 20 seconds; the feed retains the latest 20 summaries locally. Updates should describe actual work. Normal ChatGPT conversations do not populate this feed automatically, and the app does not read private ChatGPT databases.
 
-## Why This Does Not Drift
+To install the optional Codex skill for sending updates, run `npm run install:skill`, refresh the app's skills and invoke `$jarvis` for a task. The installer registers the local project path on that Mac.
 
-The scene has one fixed origin, a fixed orthographic camera and deterministic geometry. Input changes radial bar length, the gold arc, brightness and small internal particle displacement. No independently generated frames are swapped, and the camera and assembly center do not move. Three.js renders the scene directly rather than replaying generated sprite images.
+After connecting app audio, select **미니 창** (Mini window) in Settings to open a floating gauge. It reuses the same app capture, which stays active while the mini window remains connected. The mini window displays app output only; browser microphone input stays in the dashboard. Its transparency uses a guarded private WebKit toggle and is experimental.
 
-## Verification
+## Codex usage
 
-`npm test` covers RMS measurement, time-based bounded envelope smoothing and frequency-band mapping. Browser verification used Playwright with a synthetic WAV fed through Chromium's actual `getUserMedia` path, never the user's microphone. Tests covered:
+The server attempts a Codex CLI account-limit query at startup and about once a minute while the dashboard is being viewed. It also continues to attempt refreshes for up to two minutes after startup or the latest dashboard usage request. A signed-in CLI is required for results. If it is unavailable or the query fails, the panel reports the failure or the last available snapshot. Set `CODEX_BIN` before launch if a different executable should be used.
 
-- Nonblank canvas and visible signal-driven pixel changes.
-- Fixed scene center and live input/silence response.
-- Stop releasing tracks, demo without microphone and permission-prompt cancellation.
-- Permission denial with an actionable message.
-- Gain/smoothing controls, reduced motion and mobile widths 390/320.
-- No page errors, horizontal overflow or external network requests.
+The local `account/` folder stores normalized usage percentages, window durations, reset times and query metadata. The app doesn't store account identifiers or tokens in this snapshot. This account query is separate from audio processing and may involve network access through the Codex CLI.
 
-Local QA reports and captured screenshots are generated under `qa/` and deliberately excluded from Git. Real physical microphone permission, device gain and acoustics still depend on the user's browser and hardware.
+## Development
 
-Native extension verification: ad-hoc signed local builds and synthetic 1 kHz/silence spectrum self-test; Node protocol/security tests; browser simulation of the bridge transport, stale-frame decay, disconnect, panel state and widths 1440/950/390/320. See `qa/app-audio-verification.json`. The user subsequently confirmed actual ChatGPT output drove the main gauge. Later reconnect changes pass unit tests but require a fresh real-session refresh check; the first in-app-browser attempt exposed a navigation classification issue that was corrected. Do not interpret simulated tests as verification of every live hardware path.
+```sh
+npm test
+```
 
-## References
+The Node tests cover signal processing, rendering behavior, task updates, account snapshots and bridge protocol handling. The native bridge also has a synthetic self-test after building:
 
-- [Web Audio AnalyserNode](https://developer.mozilla.org/en-US/docs/Web/API/AnalyserNode)
-- [getUserMedia permissions and secure contexts](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia)
-- [Three.js WebGLRenderer](https://threejs.org/docs/pages/WebGLRenderer.html)
-- [Apple's system content-sharing picker](https://developer.apple.com/documentation/screencapturekit/sccontentsharingpicker)
-- [Application-scoped ScreenCaptureKit filters](https://developer.apple.com/documentation/screencapturekit/sccontentfilter/init(display:including:exceptingwindows:))
+```sh
+"native-build/AION Audio Bridge.app/Contents/MacOS/AIONAudioBridge" --self-test
+```
 
-The supplied screenshot informed the geometry and palette; it is not copied into the runtime. No image-generation model was used for this live implementation.
+Live microphone permission, macOS app selection, capture and mini-window behavior depend on the actual browser, hardware and OS permissions. Test those paths on the target machine.
