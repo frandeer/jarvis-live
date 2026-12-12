@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#020613">
+  <title>Dawn · 새 탭</title>
+  <link rel="icon" href="icon.svg">
+  <link rel="stylesheet" href="tab.css">
+  <script type="module" src="tab.js"></script>
+</head>
+<body>
+  <div class="space" aria-hidden="true"><canvas id="earth"></canvas></div>
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 50 40" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round">
+        <path d="M3 25h44M8 29h34m-28 4h22m-16 4h10" stroke-width="1.6"/>
+        <path d="M7 21a18.3 18.3 0 0 1 36 0Z" fill="currentColor" stroke="none"/>
+      </svg>
+      JARVIS <span>DAWN</span>
+    </div>
+    <nav aria-label="대시보드">
+      <a id="mac-link" href="/?design=dawn" title="Mac 대시보드" aria-label="Mac 대시보드" data-icon="mac"></a>
+      <button id="motion" title="배경 일시 정지" aria-label="배경 일시 정지" data-icon="pause"></button>
+      <button id="sync" data-icon="sync" title="동기화와 가져오기"><span>동기화</span></button>
+    </nav>
+  </header>
+  <main>
+    <div class="sky">
+      <button id="weather" title="도시 변경 및 날씨 새로고침">
+        <span class="place"><i data-icon="pin"></i><strong id="city">서울</strong><i data-icon="down"></i></span>
+        <span class="current"><i id="conditions" data-icon="cloud"></i><strong id="temp">—°</strong></span>
+        <span id="description">날씨 확인 중</span>
+        <span id="details"></span>
+      </button>
+      <div class="clock">
+        <span id="date"></span>
+        <div class="time"><time id="time"></time><span id="seconds"></span></div>
+        <div class="scale" aria-hidden="true"></div>
+      </div>
+    </div>
+    <section id="library" aria-labelledby="heading">
+      <div class="bar">
+        <h1 id="heading"><i data-icon="star"></i>즐겨찾기 <small id="count"></small></h1>
+        <label class="search"><i data-icon="search"></i><input type="search" placeholder="모든 그룹에서 검색" aria-label="모든 그룹에서 검색" id="query" autocomplete="off"><kbd>/</kbd></label>
+        <button id="view" data-icon="list" title="한 줄에 하나씩 보기" aria-label="한 줄에 하나씩 보기"></button>
+        <button id="add" data-icon="plus" class="primary" aria-label="즐겨찾기 추가"><span>추가</span></button>
+      </div>
+      <div class="tabs">
+        <div id="groups" role="group" aria-label="즐겨찾기 그룹"></div>
+        <button id="group-edit" title="그룹 추가 및 관리" aria-label="그룹 추가 및 관리" data-icon="folder"></button>
+      </div>
+      <div id="items"></div>
+      <div id="empty" hidden></div>
+    </section>
+  </main>
+  <footer><button id="import-short" data-icon="import">기존 즐겨찾기 가져오기</button><a href="https://open-meteo.com/" rel="noreferrer" target="_blank">날씨 제공 Open-Meteo ↗</a></footer>
+  <dialog id="editor" aria-labelledby="edit-heading">
+    <div class="title"><h2 id="edit-heading">즐겨찾기 추가</h2><button class="close" aria-label="닫기" data-icon="x"></button></div>
+    <form id="edit-form">
+      <label>주소<input id="url" placeholder="example.com" maxlength="4096" required autocomplete="off" autofocus></label>
+      <label>표시할 이름<input id="label" placeholder="비워두면 도메인으로 표시" maxlength="256" autocomplete="off"></label>
+      <label>그룹<select id="category"></select></label>
+      <div class="row"><button type="button" class="danger" id="remove">삭제</button><button type="submit" class="primary">저장</button></div>
+    </form>
+  </dialog>
+  <dialog id="manage" aria-labelledby="group-heading">
+    <div class="title"><h2 id="group-heading">그룹 관리</h2><button class="close" aria-label="닫기" data-icon="x"></button></div>
+    <form id="new-group" class="row"><input id="name" placeholder="새 그룹 이름" aria-label="새 그룹 이름" maxlength="120" required autofocus><button class="primary">추가</button></form>
+    <div id="group-list"></div>
+    <p>화살표로 순서를 바꾸세요. 비어 있는 그룹만 삭제할 수 있습니다.</p>
+  </dialog>
+  <dialog id="cities" aria-labelledby="city-heading">
+    <div class="title"><h2 id="city-heading">날씨 지역</h2><button class="close" aria-label="닫기" data-icon="x"></button></div>
+    <form id="find-city" class="row"><input type="search" id="city-name" aria-label="도시 검색" placeholder="서울, 부산, London" required autofocus maxlength="80"><button class="primary">검색</button></form>
+    <div id="city-results" aria-live="polite"></div>
+    <p id="weather-info"></p>
+    <button id="retry" data-icon="sync">날씨 새로고침</button>
+  </dialog>
+  <dialog id="preferences" aria-labelledby="settings-heading">
+    <div class="title"><h2 id="settings-heading">동기화와 가져오기</h2><button class="close" aria-label="닫기" data-icon="x"></button></div>
+    <h3 id="sync-state">이 브라우저에 저장</h3>
+    <p id="sync-message" role="status"></p>
+    <p>다른 PC에서도 같은 즐겨찾기와 날씨 지역을 보려면 각 기기에서 Google Drive 등으로 동기화되는 전용 폴더를 선택하세요. 이름과 주소, 그룹, 지역이 평문 JSON 파일로 저장됩니다. 개인 폴더를 사용하세요.</p>
+    <div id="sync-actions"></div>
+    <hr>
+    <h3>즐겨찾기 옮기기</h3>
+    <p>My Dashboard 백업 JSON, 브라우저 북마크 HTML, Dawn JSON에서 이름과 주소, 그룹만 가져옵니다. 파일은 이 기기에서 읽습니다.</p>
+    <div class="actions"><button id="pick" data-icon="import">파일 가져오기</button><button id="export" data-icon="export">JSON 내보내기</button></div>
+    <input id="file" type="file" accept=".json,.html,.htm" hidden>
+    <form id="unlock" hidden><label>이전 백업 비밀번호<input type="password" id="pass" autocomplete="off" required></label><button>이 기기에서 열기</button></form>
+    <div id="preview" hidden><p id="import-count"></p><button id="merge" class="primary">기존 목록에 추가</button></div>
+  </dialog>
+  <div id="notice" role="status" hidden></div>
+</body>
+</html>

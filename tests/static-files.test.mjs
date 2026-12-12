@@ -125,10 +125,11 @@ test('all dashboard and mini module imports can be served', async t => {
   for (const path of ['/style.css', '/assistant.css', '/designs.css', '/launcher.css', '/studio.css', '/node_modules/lucide/dist/umd/lucide.js']) {
     assert.equal((await request(path)).status, 200, path);
   }
-  const dawn = await request('/assets/dawn.webp');
+  const dawn = await request('/dawn/dawn.webp');
   assert.equal(dawn.status, 200);
   assert.equal(dawn.headers['content-type'], 'image/webp');
-  const queue = ['/assistant.js', '/app.js', '/mini.js'], visited = new Set();
+  assert.equal((await request('/dawn/')).status, 200);
+  const queue = ['/dawn/tab.js', '/assistant.js', '/app.js', '/mini.js'], visited = new Set();
   while (queue.length) {
     const path = queue.shift();
     if (visited.has(path)) continue;

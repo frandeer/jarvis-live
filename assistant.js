@@ -278,3 +278,17 @@ app.addEventListener('designchange', updateDial);
 document.addEventListener('visibilitychange', updateDial);
 updateDial();
 setInterval(updateDial, 1000);
+
+// Load the moving horizon only on Dawn and follow the existing motion control.
+let planet;
+async function updateEarth() {
+  const active = app.dataset.design === 'dawn';
+  if (active && !planet) {
+    const {mountEarth} = await import('./dawn/earth.js');
+    planet ??= mountEarth(document.querySelector('#moving-dawn canvas'),'/dawn/dawn.webp');
+  }
+  planet?.setMotion(app.dataset.design === 'dawn' && $('motion').getAttribute('aria-pressed') !== 'false');
+}
+new MutationObserver(updateEarth).observe($('motion'), {attributes:true,attributeFilter:['aria-pressed']});
+app.addEventListener('designchange',updateEarth);
+updateEarth();

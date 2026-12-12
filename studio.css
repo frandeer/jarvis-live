@@ -33,10 +33,16 @@
   --ice:#ffd496; --muted:#a7b6cc; --soft:#e2eaf6; --line:#d3e3ff29;
   background:#010611; --day-height:100%;
 }
-[data-design=dawn]::before {
-  content:""; pointer-events:none; position:absolute; inset:0; height:var(--day-height); z-index:-1;
-  background:linear-gradient(180deg,#02051147,transparent 40%,transparent 57%,#01050eeb 94%,#010611),
-    url('/assets/dawn.webp') center 48%/cover no-repeat;
+#moving-dawn,#dawn-tab { display:none; }
+[data-design=dawn] #dawn-tab { display:inline-flex; align-items:center; justify-content:center; gap:6px; font-size:13px; text-decoration:none; padding:9px; color:var(--ice); }
+[data-design=dawn] #dawn-tab svg { width:16px; }
+@media(max-width:1110px) { #dawn-tab span { display:none; } }
+@media(max-width:850px) { [data-design=dawn] #dawn-tab { padding:4px; } }
+[data-design=dawn] #moving-dawn { display:block; position:absolute; inset:0; height:var(--day-height); z-index:-1; background:url('/dawn/dawn.webp') center 48%/cover no-repeat; }
+#moving-dawn canvas { display:block; width:100%; height:100%; }
+[data-design=dawn] #moving-dawn::after {
+  content:""; pointer-events:none; position:absolute; inset:0;
+  background:linear-gradient(180deg,#02051147,transparent 40%,transparent 57%,#01050eeb 94%,#010611);
 }
 [data-design=dawn] header .sunrise { display:block; width:1.7em; color:#ffdcac; }
 [data-design=dawn] h1 .studio-name { display:block; text-transform:uppercase; font-size:.85em; letter-spacing:.26em; font-weight:500; }

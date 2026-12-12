@@ -3,7 +3,9 @@ import { extname, resolve, sep } from 'node:path';
 
 const assets = new Set([
   '/index.html', '/mini.html', '/style.css',
-  '/studio.css', '/launcher.js', '/launcher.css', '/assets/dawn.webp', '/pearl.js',
+  '/studio.css', '/launcher.js', '/launcher.css', '/pearl.js',
+  '/dawn/index.html', '/dawn/tab.css', '/dawn/tab.js', '/dawn/dawn.webp', '/dawn/earth.js', '/dawn/icon.svg',
+  '/dawn/icons.js', '/dawn/imports.js', '/dawn/weather.js', '/dawn/store.js',
   '/designs.css', '/sculptures.js', '/design-switcher.js',
   '/assistant.css', '/assistant.js', '/telemetry.js', '/horizon.js', '/commands.js',
   '/app.js', '/mini.js', '/audio.js', '/scene.js', '/app-audio.js',
@@ -25,13 +27,13 @@ const assets = new Set([
   '/node_modules/three/examples/jsm/shaders/OutputShader.js',
 ]);
 
-const types = { '.webp': 'image/webp', '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
+const types = { '.svg': 'image/svg+xml', '.webp': 'image/webp', '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
 
 export async function serveStatic(req, res, url, root) {
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }
   try {
     const base = resolve(root);
-    const pathname = decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname);
+    const pathname = decodeURIComponent(['/', '/dawn/'].includes(url.pathname) ? url.pathname + 'index.html' : url.pathname);
     const path = resolve(base, '.' + pathname);
     if (!path.startsWith(base + sep)) { res.writeHead(403).end(); return; }
     if (!assets.has(pathname)) { res.writeHead(404).end('Not found'); return; }

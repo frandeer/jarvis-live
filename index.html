@@ -15,6 +15,7 @@
 </head>
 <body>
   <main id="app" data-design="orbit">
+    <div id="moving-dawn" aria-hidden="true"><canvas></canvas></div>
     <canvas id="horizon" aria-hidden="true"></canvas>
     <header>
       <div class="identity">
@@ -61,6 +62,7 @@
       </div>
       <div class="header-actions">
         <div id="dashboard-clock"><span id="clock-date"></span><time id="clock-time"></time></div>
+        <a href="/dawn/" id="dawn-tab" title="날씨와 즐겨찾기" aria-label="날씨와 즐겨찾기"><i data-lucide="star"></i><span>즐겨찾기</span></a>
         <button id="quick-connect" aria-pressed="false" title="마이크·앱 오디오·전체 화면 시작"><i data-lucide="audio-lines"></i><span>오디오 시작</span></button>
         <button id="focus-mode" aria-label="집중 모드" aria-pressed="false" title="집중 모드"><i data-lucide="panel-left-close"></i></button>
         <button id="quick-fullscreen" aria-label="전체 화면" title="전체 화면"><i data-lucide="maximize-2"></i></button>
