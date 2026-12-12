@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCommand } from '../commands.js';
+import { parseCommand, commandSuggestions } from '../commands.js';
 
 function cases(values, expected) {
   for (const value of values) assert.deepEqual(parseCommand(value), expected, JSON.stringify(value));
@@ -30,22 +30,57 @@ test('Does not open apps based on incidental names, negation, or multiple instru
 });
 
 test('Recognizes status, time, help, and timer cancellation', () => {
-  cases(['상태', '맥 상태', '현재 상태 알려줘', '시스템 상태 보여줘', 'status', 'show mac status'], { type: 'status' });
-  cases(['몇 시야', '지금 몇 시야?', '현재 시간 알려줘', '시간', 'what time is it?', 'current time'], { type: 'time' });
-  cases(['도움말', '명령어 알려줘', '뭐 할 수 있어', 'help', 'what can you do'], { type: 'help' });
+  cases(['상태', '맥 상태', '현재 상태 알려줘', '시스템 상태 보여줘', '지금 상태가 어때?', '상태 확인해 줘', 'status', 'show mac status', 'show me the system status', 'what is the status'], { type: 'status' });
+  cases(['몇 시야', '지금 몇 시야?', '현재 시간 알려줘', '시간', '지금 시간 몇 시야?', '몇 시인지 알려줘', '시간이 뭐야', 'what time is it?', 'current time', 'tell me what time it is'], { type: 'time' });
   cases(['취소', '타이머 취소', '타이머를 취소해줘', '타이머 멈춰줘', 'cancel', 'cancel the timer', 'stop the timer'], { type: 'cancel' });
 });
 
+test('Understands complete help questions including supported command wording and common typos', () => {
+  cases([
+    '?', '？', '도움말', '도와줘', '도와 주세요', '명령어 알려줘', '명령어 목록',
+    '지원되는 명령어는?', '지원되는 명령ㅇ어가 뭐야?', '지원되는 명령어가 뭐야',
+    '지원하는 명령어 알려줘', '사용 가능한 명령어', '가능한 명령어', '사용할 수 있는 명령어 목록 좀 보여줘',
+    '무슨 명령을 할 수 있어', '어떤 명령어를 지원해?', '뭘 할 수 있어?', '뭐 할 수 있어?', '어떤 기능이 있어?',
+    '자비스야, 지원되는 명령어는?', '자비스 어떤 기능이 있어?', '아이온아 도와줘',
+    'help', 'help me please', 'commands', 'available commands', 'supported commands', 'list commands',
+    'command list', 'list of commands', 'show me all commands', 'show me the list of commands',
+    'what commands are supported?', 'what commands do you support?', 'what can you do?',
+    'hey jarvis, what are the available commands?',
+  ], { type: 'help' });
+});
+
+test('Recognizes date and dashboard commands as distinct pure intents', () => {
+  for (const [type, values] of Object.entries({
+    date: ['오늘 며칠이야?', '오늘 날짜', '오늘 무슨 요일이야', '오늘이 무슨 요일이지', '날짜 알려줘', 'date', "what's the date today?", 'what day is it today'],
+    focus: ['집중 모드', '집중 모드 켜줘', '집중 모드를 시작해줘', 'focus mode', 'turn on focus mode'],
+    unfocus: ['집중 모드 꺼줘', '집중 모드 끄기', '기본 화면', '기본 화면으로 돌아가', 'turn off focus mode', 'back to normal view'],
+    history: ['작업 기록', '작업 기록 보여줘', '작업 내역 확인해줘', 'task history', 'show me the activity history'],
+    settings: ['설정', '설정 열어줘', '설정을 열어 주세요', 'settings', 'open settings'],
+    usage: ['코덱스 사용량', 'Codex 사용량', '코덱스 얼마나 남았어', '코덱스의 남은 사용량 알려줘', 'codex usage', 'how much codex usage is left'],
+  })) cases(values, { type });
+});
+
+test('Command phrases must match the complete utterance without broad typo correction', () => {
+  cases([
+    '지원되는 명령어는? 그리고 사파리 열어줘', '지원되는 명령어가 뭔지 알려주고 메모 열어줘',
+    '도와줘 그리고 설정 열어줘', '어떤 기능이 있는지 말하지 마',
+    '오늘 날짜 말하지 마', '집중 모드 켜지 마', '집중 모드 꺼주지 마', '집중 모드 켜?', '집중 모드 꺼?',
+    '작업 기록 보여주지 마', '설정 열지 마', '설정 열어?', '코덱스 사용량 알려주지 마',
+    '명령ㅇ어 설정 열어줘', '설정 열어줘 그리고 집중 모드 켜줘',
+    '내일 날짜', '코덱스 잔액을 초기화해줘',
+  ], { type: 'unknown' });
+});
+
 test('Remaining time refers to a timer and does not guess a usage balance', () => {
-  cases(['타이머 남은 시간', '타이머 남은 시간 알려줘', '타이머 얼마나 남았어?', '타이머가 몇 분 남았어', 'timer remaining', 'how much time is left on the timer'], { type: 'remaining' });
-  cases(['잔여 사용량', '남은 사용량 알려줘', '얼마나 남았어', '남은 시간', 'how much time is left'], { type: 'unknown' });
+  cases(['타이머 남은 시간', '타이머 남은 시간 알려줘', '타이머 얼마나 남았어?', '타이머가 몇 분 남았어', '타이머 몇 분이나 남았지?', '남은 타이머 시간 알려줘', '얼마나 남았어', '얼마 남았어', '몇 분 남았어', '남은 시간 알려줘', 'timer remaining', 'how much time is left on the timer', 'how much time is left'], { type: 'remaining' });
+  cases(['잔여 사용량', '남은 사용량 알려줘', '배터리 얼마나 남았어', '다른 작업 얼마나 남았어', '다른 작업 남은 시간'], { type: 'unknown' });
 });
 
 test('Understands Korean and English durations with timer intent', () => {
   for (const [seconds, values] of [
     [1, ['1초 타이머', '타이머 1초', 'set a timer for one second']],
     [90, ['1분 30초 뒤 알려줘', '1분30초 후에 알려 주세요', '1분 반 타이머', 'set a timer for 1 minute and 30 seconds']],
-    [300, ['5분 타이머', '5분 타이머 설정해줘', '5분 타이머 맞춰 줘', '타이머를 5분으로 설정해줘', '5분 뒤에 알려줘', 'set a timer for 5 minutes', 'start a five minute timer', 'remind me in five minutes']],
+    [300, ['5분 타이머', '5분 타이머 설정해줘', '5분 타이머 맞춰 줘', '타이머를 5분으로 설정해줘', '5분으로 타이머 설정해줘', '5분 동안 타이머 켜줘', '타이머 5분 걸어줘', '5분 뒤에 알려줘', 'set a timer for 5 minutes', 'please set a timer for five minutes', 'set a timer for five minutes please', 'start a five minute timer', 'remind me in five minutes']],
     [5400, ['한 시간 삼십 분 타이머', '한 시간 반 타이머', '1시간 30분 타이머', 'timer for one hour and thirty minutes']],
     [86399, ['23시간 59분 59초 타이머', 'timer for 23 hours 59 minutes 59 seconds']],
     [86400, ['24시간 타이머', '1440분 타이머', '86400초 타이머', 'set a timer for 24 hours']],
@@ -69,4 +104,14 @@ test('Input normalization remains bounded and never throws for non-strings', () 
   cases(['  자비스야,   메모 열어줘!  '], { type: 'open', id: 'notes' });
   cases(['HEY JARVIS, OPEN SAFARI!'], { type: 'open', id: 'safari' });
   cases(['아이온아 몇 시야?'], { type: 'time' });
+});
+
+test('Typed hints are valid examples and never turn a bare app name into an action', () => {
+  assert.deepEqual(parseCommand('메모'), {type:'unknown'});
+  assert.deepEqual(commandSuggestions('메모'), ['메모 열어줘']);
+  assert.deepEqual(commandSuggestions('12분'), ['12분 타이머']);
+  assert.deepEqual(commandSuggestions('타이머', true), ['타이머 남은 시간','타이머 취소']);
+  for (const text of ['24시간','0초','작업','cpu','마이크','오늘','화면','한도','Finder','Notes','음악','5분','메모리']) {
+    for (const hint of commandSuggestions(text)) assert.notEqual(parseCommand(hint).type, 'unknown', hint);
+  }
 });

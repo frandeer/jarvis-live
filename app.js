@@ -56,6 +56,13 @@ const appAudio = new AppAudio(packet => {
 const activity = new ActivityFeed((events, previousLatest) => {
   wakeRendering();
   renderTaskHistory($('task-feed'), events, previousLatest);
+  const latest = events[0];
+  const timestamp = $('task-time');
+  const date = latest && new Date(latest.updatedAt);
+  timestamp.textContent = date ? date.toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit', hour12: true }) : '';
+  timestamp.dateTime = date ? date.toISOString() : '';
+  timestamp.title = date ? date.toLocaleString('ko-KR') : '';
+  $('task-current').dataset.status = latest?.status || 'empty';
 });
 let visual;
 try {
@@ -126,7 +133,7 @@ function setMode(mode) {
   const pending = startingSession || state.micPending || mode === 'appconnecting';
   const ready = mode === 'app' && state.micEnabled;
   $('quick-connect').setAttribute('aria-pressed', ready);
-  $('quick-connect').querySelector('span').textContent = pending ? '취소' : ready ? '종료' : '시작';
+  $('quick-connect').querySelector('span').textContent = pending ? '취소' : ready ? '오디오 종료' : '오디오 시작';
   $('quick-connect').title = pending ? '시작 취소' : ready ? '음성 입력 모두 종료' : '마이크·앱 오디오·전체 화면 시작';
   $('device').disabled = state.micPending;
 }
@@ -251,7 +258,7 @@ document.addEventListener('fullscreenchange', () => {
   icon('fullscreen', document.fullscreenElement ? 'minimize' : 'maximize');
   $('fullscreen').title = document.fullscreenElement ? '전체 화면 나가기' : '전체 화면';
   $('fullscreen').setAttribute('aria-label', $('fullscreen').title);
-  icon('quick-fullscreen', document.fullscreenElement ? 'minimize' : 'maximize');
+  icon('quick-fullscreen', document.fullscreenElement ? 'minimize-2' : 'maximize-2');
   $('quick-fullscreen').title = $('fullscreen').title;
   $('quick-fullscreen').setAttribute('aria-label', $('fullscreen').title);
 });

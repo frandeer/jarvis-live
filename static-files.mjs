@@ -3,7 +3,8 @@ import { extname, resolve, sep } from 'node:path';
 
 const assets = new Set([
   '/index.html', '/mini.html', '/style.css',
-  '/assistant.css', '/assistant.js', '/commands.js',
+  '/designs.css', '/sculptures.js', '/design-switcher.js',
+  '/assistant.css', '/assistant.js', '/telemetry.js', '/horizon.js', '/commands.js',
   '/app.js', '/mini.js', '/audio.js', '/scene.js', '/app-audio.js',
   '/activity.js', '/resume-state.js', '/presentation.js', '/usage.js',
   '/render-timing.js', '/render-quality.js',

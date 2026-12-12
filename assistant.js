@@ -1,4 +1,7 @@
-import { parseCommand } from './commands.js';
+import { setupDesignSwitcher } from './design-switcher.js';
+import { startTelemetry } from './telemetry.js';
+import { drawHorizon } from './horizon.js';
+import { parseCommand, commandSuggestions } from './commands.js';
 
 const $ = id => document.getElementById(id);
 const input = $('command');
@@ -47,6 +50,7 @@ function clearTimer() {
   clearInterval(interval);
   deadline = 0;
   countdown.hidden = true;
+  updateSuggestions();
 }
 function remaining() { return Math.max(0, Math.ceil((deadline - Date.now()) / 1000)); }
 function tick() {
@@ -59,28 +63,73 @@ function tick() {
 }
 countdown.onclick = () => { clearTimer(); reply('타이머를 취소했습니다.'); };
 
-function menu(open) {
-  actions.hidden = !open;
-  $('shortcuts').setAttribute('aria-expanded', String(open));
+const app = $('app');
+const historyDialog = $('history-dialog');
+const historyPanel = document.querySelector('.activity');
+const expand = $('expand-feed');
+
+function setFocus(active) {
+  app.classList.toggle('focus', active);
+  $('focus-mode').setAttribute('aria-pressed', String(active));
+  $('focus-mode').title = active ? '집중 모드 종료' : '집중 모드';
 }
-$('shortcuts').onclick = () => menu(actions.hidden);
-document.addEventListener('click', e => { if (!$('assistant').contains(e.target)) menu(false); });
+$('focus-mode').onclick = () => setFocus(!app.classList.contains('focus'));
+
+function expandHistory() {
+  if (historyDialog.open) return historyDialog.close();
+  historyDialog.append(historyPanel);
+  expand.setAttribute('aria-expanded','true');
+  expand.title = '작업 기록 닫기';
+  expand.setAttribute('aria-label', expand.title);
+  historyDialog.showModal();
+  $('task-feed').focus();
+}
+expand.onclick = expandHistory;
+historyDialog.onclose = () => {
+  $('connection-panel').prepend(historyPanel);
+  expand.setAttribute('aria-expanded','false');
+  expand.title = '작업 기록 펼치기';
+  expand.setAttribute('aria-label', expand.title);
+  if (app.classList.contains('focus')) input.focus();
+  else expand.focus({preventScroll:true});
+};
+for (const dialog of [actions, historyDialog]) {
+  dialog.onclick = event => {
+    if (event.target !== dialog) return;
+    const rect = dialog.getBoundingClientRect();
+    if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
+  };
+}
+function showCommands() {
+  actions.showModal();
+  actions.scrollTop = 0;
+  $('shortcuts').setAttribute('aria-expanded','true');
+}
+actions.onclose = () => $('shortcuts').setAttribute('aria-expanded','false');
+$('actions-close').onclick = () => actions.close();
+$('shortcuts').onclick = showCommands;
 document.addEventListener('keydown', e => {
   if (e.isComposing || document.querySelector('dialog[open]')) return;
   if ((e.metaKey || e.ctrlKey) && e.code === 'KeyK') {
     e.preventDefault();
-    menu(false);
     input.focus();
-  } else if (e.key === 'Escape' && !actions.hidden) {
-    menu(false);
-    input.focus();
-  }
+  } else if (e.key === 'Escape' && app.classList.contains('focus')) setFocus(false);
 });
 
 async function run({type, id, seconds}) {
-  menu(false);
+  if (busy) return;
   switch (type) {
-    case 'help': menu(true); return reply('명령을 선택하거나 직접 입력하세요.');
+    case 'help': showCommands(); return reply('앱 실행, 시스템 조회, 타이머와 화면 제어를 할 수 있어요.');
+    case 'date': return reply('오늘은 ' + new Date().toLocaleDateString('ko-KR', {dateStyle:'full'}) + '입니다.');
+    case 'settings': return $('settings-open').click();
+    case 'focus': case 'unfocus':
+      setFocus(type === 'focus');
+      return reply(type === 'focus' ? '집중 모드입니다. Esc를 누르면 돌아옵니다.' : '기본 화면입니다.');
+    case 'history': return expandHistory();
+    case 'usage': {
+      const rows = Array.from(document.querySelectorAll('.usage-row'), row => row.firstChild.textContent + ' ' + row.querySelector('strong').textContent);
+      return reply(rows.length ? rows.join(' · ') + ' · ' + $('usage-note').textContent : '아직 Codex 사용량 조회값이 없습니다.');
+    }
     case 'time': return reply('지금은 ' + new Date().toLocaleTimeString('ko-KR', {hour:'numeric',minute:'numeric'}) + '입니다.');
     case 'remaining': return reply(deadline ? duration(remaining()) + ' 남았습니다.' : '진행 중인 타이머가 없습니다.');
     case 'cancel': return deadline ? countdown.click() : reply('진행 중인 타이머가 없습니다.');
@@ -88,11 +137,12 @@ async function run({type, id, seconds}) {
       if (deadline) return reply('기존 타이머를 취소한 뒤 다시 설정해 주세요.');
       deadline = Date.now() + seconds * 1000;
       countdown.hidden = false;
+      updateSuggestions();
       tick();
       interval = setInterval(tick, 1000);
       return reply(duration(seconds) + ' 타이머를 시작했습니다. 이 탭을 열어 두세요.');
     case 'open': case 'status': break;
-    default: return reply('지원하지 않는 명령입니다. 왼쪽 격자 버튼에서 명령을 확인하세요.');
+    default: return reply('아직 이 요청을 이해하지 못했어요. ‘명령어 보기’에서 예시를 선택해 주세요.');
   }
   busy = true;
   $('send').disabled = true;
@@ -111,7 +161,7 @@ async function run({type, id, seconds}) {
     if (!response.ok) return reply(data.error || '요청을 처리하지 못했습니다.');
     if (type === 'open') return reply(apps[id] + ' 실행을 요청했습니다.');
     const cpu = data.cpu == null ? '측정 중' : Math.round(data.cpu) + '%';
-    reply('CPU ' + cpu + ' · 메모리 ' + Math.round(data.memory) + '% · 가동 시간 ' + duration(Math.floor(data.uptime)));
+    reply('CPU ' + cpu + ' · 메모리 ' + data.memory + '% · 가동 시간 ' + duration(Math.floor(data.uptime)));
   } catch {
     reply('Mac에 연결할 수 없습니다. 로컬 서버를 확인해 주세요.');
   } finally {
@@ -121,14 +171,56 @@ async function run({type, id, seconds}) {
   }
 }
 
-for (const [label,command] of [
-  ...Object.entries(apps).map(([id,label]) => [label, {type:'open',id}]),
-  ['맥 상태',{type:'status'}], ['현재 시각',{type:'time'}], ['5분 타이머',{type:'timer',seconds:300}]
-]) {
-  const button = document.createElement('button');
-  button.textContent = label;
-  button.onclick = () => { if (!busy) { input.focus(); run(command); } };
-  actions.append(button);
+const groups = [
+  ['Mac과 시간', ['맥 상태', '오늘 날짜', '몇 시야', '코덱스 사용량']],
+  ['앱 열기', Object.values(apps).map(name => name + ' 열어줘')],
+  ['타이머', ['5분 타이머', '1분 30초 뒤 알려줘', '타이머 남은 시간', '타이머 취소']],
+  ['화면 제어', ['집중 모드 켜줘', '기본 화면', '작업 기록 보여줘', '설정 열어줘']],
+];
+for (const [heading, examples] of groups) {
+  const group = document.createElement('section');
+  const title = document.createElement('h3');
+  title.textContent = heading;
+  group.append(title);
+  for (const example of examples) {
+    const button = document.createElement('button');
+    button.textContent = example;
+    button.dataset.command = example;
+    group.append(button);
+  }
+  actions.append(group);
+}
+const suggestions = document.querySelector('.suggestions');
+const defaults = [...suggestions.querySelectorAll('button')].slice(0,2);
+function updateSuggestions() {
+  const hints = commandSuggestions(input.value, !!deadline);
+  for (const button of defaults) button.hidden = !!hints.length;
+  for (const button of suggestions.querySelectorAll('[data-hint]')) button.remove();
+  for (const hint of hints) {
+    const button = document.createElement('button');
+    button.dataset.hint = '';
+    button.textContent = hint;
+    button.onclick = () => {
+      if (busy) return;
+      input.value = '';
+      updateSuggestions();
+      run(parseCommand(hint));
+    };
+    suggestions.insertBefore(button, suggestions.lastElementChild);
+  }
+}
+input.addEventListener('input', updateSuggestions);
+
+for (const button of document.querySelectorAll('[data-command],[data-open]')) {
+  button.onclick = () => {
+    if (busy) return;
+    if (actions.open) {
+      actions.close();
+      input.value = '';
+      updateSuggestions();
+    }
+    run(button.dataset.open ? {type:'open', id:button.dataset.open} : parseCommand(button.dataset.command));
+  };
 }
 $('command-form').onsubmit = event => {
   event.preventDefault();
@@ -136,5 +228,10 @@ $('command-form').onsubmit = event => {
   const command = parseCommand(input.value.trim() || '도움말');
   if (command.type !== 'unknown') input.value = '';
   else input.select();
+  updateSuggestions();
   run(command);
 };
+
+setupDesignSwitcher(app);
+startTelemetry(app);
+drawHorizon($('horizon'), app);

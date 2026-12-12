@@ -1,31 +1,62 @@
-@media(min-width:651px) {
-  #app { display:grid; grid-template-rows:minmax(435px,1fr) auto; padding-right:340px; min-height:580px; }
-  #scene { position:relative; inset:auto; min-width:0; }
-  #error { bottom:120px; }
+#assistant { width:min(650px,100% - clamp(42px,6vw,120px)); margin:auto auto 0; position:relative; }
+.response { display:flex; gap:10px; align-items:center; justify-content:center; margin:10px 0 18px; min-height:29px; color:#deeeff; font-size:clamp(15px,1.2vw,20px); line-height:1.5; text-align:center; word-break:keep-all; text-shadow:0 1px 10px #000; }
+#countdown { color:var(--gold); white-space:nowrap; min-height:30px; padding:4px 9px; border-color:#655d3b; font-size:13px; }
+#command-form {
+  display:flex; align-items:center; gap:7px; border:1px solid #57ceff91; border-radius:17px;
+  background:linear-gradient(110deg,#0f2b43f5,#091c32f5); padding:8px;
+  box-shadow:0 0 30px #099bff1f,inset 0 1px 6px #3ebdff14,0 12px 30px #0003;
 }
-@media(min-width:651px) and (max-width:850px) { #app { padding-right:285px; } }
-#assistant { position:relative; z-index:5; width:min(680px,100% - 52px); margin:0 auto 22px; }
-#assistant [hidden] { display:none; }
-.response { display:flex; gap:10px; align-items:center; justify-content:center; min-height:32px; margin-bottom:6px; color:#b5d6e1; font-size:14px; line-height:1.55; text-align:center; word-break:keep-all; }
-#countdown { color:var(--gold); font:13px monospace; white-space:nowrap; min-height:28px; padding:4px 8px; border:1px solid #655d3b; }
-#command-form { display:flex; align-items:center; gap:4px; border:1px solid #325663; border-radius:14px; background:linear-gradient(110deg,#10232e,#0a181f); padding:5px; }
-#command-form:focus-within { border-color:#70bccb; box-shadow:0 0 24px #69d8f210; }
-#command { flex:1; min-width:0; color:#e0f9ff; font-size:15px; background:transparent; border:0; outline:none; }
-#command::placeholder { color:#83a5b3; }
-#command-form kbd { font:11px monospace; color:#96afba; padding:4px 6px; border:1px solid #304650; border-radius:5px; }
+#command-form:focus-within { border-color:var(--ice); box-shadow:0 0 0 3px #49cfff1a,0 0 32px #00d0ff33; }
+#command { flex:1; min-width:0; padding:0 4px; font-size:16px; background:transparent; border:0; outline:none; }
+#command::placeholder { color:#9eb8cf; }
+kbd { font:12px var(--mono); color:#abc5d8; padding:5px 7px; border:1px solid #395367; border-radius:6px; }
 #command:focus + kbd { visibility:hidden; }
-#assistant button { border-radius:9px; color:#9cc3d0; }
-#assistant button[aria-pressed=true], #assistant button[aria-expanded=true] { background:#183846; color:var(--ice); }
-#assistant #send { background:#a2ecf5; color:#09222d; }
-#send svg { stroke-width:2; }
-#actions { position:absolute; inset:auto 0 62px; background:#0b1921; border:1px solid #325663; border-radius:14px; box-shadow:0 8px 36px #0009; display:grid; grid-template-columns:repeat(3,1fr); padding:10px; gap:4px; }
-#actions button { font-size:13px; background:#10232d; }
-#actions button:hover { background:#1b3945; }
-@media(max-width:850px) {
-  #assistant { width:calc(100% - 32px); margin-bottom:16px; }
-  #command-form kbd { display:none; }
-  #command { font-size:14px; }
-  #command-form button { min-width:36px; padding:6px; }
-  #actions button { padding:4px; }
-  .response { font-size:13px; }
+#send { width:42px; height:42px; background:linear-gradient(140deg,#88f6ff,#45cafa); box-shadow:0 0 17px #2acbff38; color:#032135; border-radius:12px; }
+#send:hover { background:#befaff; }
+#send svg { stroke-width:2.3; width:22px; height:22px; }
+#shortcuts { color:#89dcff; }
+.suggestions { display:flex; margin:14px 0 2px; gap:10px; justify-content:center; }
+.suggestions button,#actions section button { padding:6px 13px; min-height:34px; font-size:13px; color:#b9d3ea; background:#10243e99; border-color:#6baeff36; border-radius:30px; white-space:nowrap; }
+.suggestions button:hover,#actions section button:hover { color:white; border-color:#6cdfff88; background:#17405e; }
+.suggestions svg { width:15px; height:15px; color:#80cdf7; }
+#actions,#history-dialog { width:min(92vw,590px); max-width:none; max-height:86svh; padding:0; border:1px solid #4385a9; border-radius:18px; background:#0b1d31; color:white; box-shadow:0 30px 120px #000b; }
+#actions::backdrop,#history-dialog::backdrop { backdrop-filter:blur(10px); background:#010919ab; }
+#actions { padding:22px 26px 28px; }
+#actions h2 { font-size:19px; }
+#actions p { font-size:14px; color:var(--muted); margin:5px 0; line-height:1.6; }
+#actions section { display:flex; flex-wrap:wrap; gap:8px; }
+#actions h3 { color:var(--ice); width:100%; font-size:13px; margin:22px 0 2px; font-weight:500; }
+#actions section button { background:#17304a; color:#e1f4ff; min-height:38px; font-size:14px; }
+#history-dialog .activity { height:80svh; padding:24px; }
+#history-dialog #task-feed p { font-size:15px; }
+#history-dialog #task-feed strong { font-size:16px; }
+#history-dialog #task-feed li { padding-bottom:24px; }
+#history-dialog #expand-feed svg { display:none; }
+#history-dialog #expand-feed::before { content:"×"; font:26px sans-serif; }
+@media(max-width:1200px),(max-height:760px) {
+  #assistant { width:min(600px,100% - 36px); }
+  .response { margin:6px 0 12px; font-size:15px; }
+  .suggestions { margin:10px 0 0; gap:7px; }
+  .suggestions button { font-size:12px; padding:5px 11px; gap:6px; }
+  #command-form { padding:6px; }
+}
+@media(max-width:1120px) { kbd { display:none; } }
+@media(max-width:690px) {
+  #assistant { width:100%; }
+  #command-form { gap:2px; padding:5px; border-radius:14px; }
+  #command-form button { min-width:34px; }
+  #send { width:38px; height:38px; }
+  .suggestions button { min-height:38px; padding:6px 10px; }
+  .suggestions { gap:6px; }
+  #actions { padding:16px; }
+}
+@media(max-width:370px) {
+  .suggestions button { padding:5px 8px; }
+  .suggestions svg { display:none; }
+  #command::placeholder { font-size:13px; }
+}
+.suggestions [data-hint] { color:#9cecff; border-color:#57ccf461; }
+@media(max-width:420px) {
+  .suggestions [data-hint] { padding-inline:7px; }
+  .suggestions:has([data-hint]) svg { display:none; }
 }

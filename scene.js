@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createSilk, createCrystal } from './sculptures.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -58,6 +59,13 @@ export class VoiceScene {
       this.composer.addPass(output);
       this.setGlow(this.glow);
     }
+    if (!transparent && container.closest) {
+      const app = container.closest('#app');
+      if (app) {
+        app.addEventListener('designchange', () => this.setDesign(app.dataset.design));
+        this.setDesign(app.dataset.design);
+      }
+    }
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container);
     this.resize();
@@ -114,6 +122,18 @@ export class VoiceScene {
     this.arc(2.25, 0.018, 1.8, 1.65, gold, 0.18);
     this.gauge = this.arc(2.25, 0.031, 1.8, 1.65, gold, 1.15);
     this.gaugeSegments = this.gauge.geometry.index.count;
+    if (!this.transparent) {
+      // Two circular scales. Each is a single draw even on large displays.
+      const vernier = [], markers = [];
+      for (let i = 0; i < 360; i++) {
+        const theta = TAU * i / 360, x = Math.cos(theta), y = Math.sin(theta);
+        const major = i % 30 === 0, length = major ? .13 : i % 5 ? .035 : .075;
+        vernier.push(x * 3.5, y * 3.5, 0, x * (3.5 + length), y * (3.5 + length), 0);
+        if (i % 90 >= 57 && i % 90 < 64) markers.push(x * 2.88, y * 2.88, 0, x * 2.98, y * 2.98, 0);
+      }
+      this.lines(vernier, 0x428eff, .66, this.innerOrbit);
+      this.lines(markers, 0xffbc59, .95, this.orbit);
+    }
     const dots = [];
     for (let i = 0; i < 6; i++) { const a = 0.77 + i * 0.105; dots.push(Math.cos(a) * 2.4, Math.sin(a) * 2.4, 0); }
     const geometry = new THREE.BufferGeometry();
@@ -155,7 +175,7 @@ export class VoiceScene {
   }
 
   buildCore() {
-    const count = 6400, positions = [], weights = [];
+    const count = this.transparent ? 6400 : 11800, positions = [], weights = [];
     const rng = random(714);
     for (let i = 0; i < count; i++) {
       const y = 1 - (i / (count - 1)) * 2;
@@ -175,6 +195,34 @@ export class VoiceScene {
       fragmentShader: `uniform vec3 color; varying float alpha; void main(){float d=length(gl_PointCoord-0.5); if(d>0.5)discard; float a=1.0-smoothstep(0.18,0.5,d); gl_FragColor=vec4(color,alpha*a);}`,
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     });
+    if (!this.transparent) {
+      this.coreMaterial.vertexShader = `
+        attribute float weight;
+        uniform float time, energy, pixelRatio;
+        varying float alpha;
+        varying vec3 tint;
+        void main() {
+          vec3 p = position;
+          float t = time * .46;
+          float curl = sin(3.1*p.x + t + sin(p.z*4.0)) + cos(4.0*p.z - t);
+          float stream = sin(6.5*p.y + curl + sin(t+p.z) + t);
+          float plume = pow(.5 + .5*stream, 5.0);
+          p *= 1.0 + (.038 + energy*.048) * stream;
+          vec4 view = modelViewMatrix * vec4(p, 1.0);
+          gl_Position = projectionMatrix * view;
+          float edge = smoothstep(1.0, 1.75, length(view.xy));
+          alpha = (.045 + .40*edge + plume*.62) * weight;
+          tint = mix(vec3(.035,.19,1.),vec3(.11,.91,1.),plume);
+          gl_PointSize = (1.25 + weight*.85 + plume*.52 + energy*.5) * pixelRatio;
+        }`;
+      this.coreMaterial.fragmentShader = `
+        varying float alpha;
+        varying vec3 tint;
+        void main() {
+          float fade = 1.0 - smoothstep(.08, .5, length(gl_PointCoord-.5));
+          gl_FragColor = vec4(tint, alpha * fade);
+        }`;
+    }
     this.core = new THREE.Points(geometry, this.coreMaterial);
     this.root.add(this.core);
   }
@@ -195,7 +243,7 @@ export class VoiceScene {
     }
     this.network = new THREE.Group();
     this.root.add(this.network);
-    this.lines(links, silver, 0.1, this.network);
+    this.lines(links, this.transparent ? silver : 0x419cff, 0.1, this.network);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     this.network.add(new THREE.Points(geo, new THREE.PointsMaterial({ color: silver, size: 0.018, transparent: true, opacity: 0.47, depthWrite: false, blending: THREE.AdditiveBlending })));
@@ -206,7 +254,7 @@ export class VoiceScene {
     if (!width || !height) return;
     this.displayPixelRatio = devicePixelRatio;
     const aspect = width / height;
-    const h = aspect < 1 ? 8.9 / aspect : 8.9;
+    const h = (this.transparent ? 8.9 : 8.05) / Math.min(1, aspect);
     this.camera.left = -h * aspect / 2; this.camera.right = h * aspect / 2;
     this.camera.top = h / 2; this.camera.bottom = -h / 2;
     this.camera.updateProjectionMatrix();
@@ -228,6 +276,25 @@ export class VoiceScene {
     this.coreMaterial.uniforms.pixelRatio.value = ratio;
     this.renderer.setSize(width, height, false);
     this.composer?.setSize(width, height);
+  }
+
+  setDesign(design) {
+    const glass = design === 'glass', prism = design === 'prism';
+    this.root.visible = !glass;
+    this.core.visible = !prism;
+    this.network.visible = !prism;
+    this.root.rotation.set(prism ? -1.22 : -.09, prism ? 0 : .11, 0);
+    this.root.position.y = prism ? -1.27 : 0;
+    if (glass && !this.silk) {
+      this.silk = createSilk(this.coreMaterial.uniforms);
+      this.scene.add(this.silk);
+    }
+    if (prism && !this.crystal) {
+      this.crystal = createCrystal();
+      this.scene.add(this.crystal);
+    }
+    if (this.crystal) this.crystal.visible = prism;
+    if (this.silk) this.silk.visible = glass;
   }
 
   setQualityTier(value) {
@@ -254,6 +321,12 @@ export class VoiceScene {
     this.core.rotation.z = this.angle * 0.011;
     this.coreMaterial.uniforms.time.value = motion ? time : 0;
     this.coreMaterial.uniforms.energy.value = level;
+    if (this.crystal?.visible) {
+      const pulse = 1 + level * .12;
+      this.crystal.position.y = 1 + Math.sin(this.angle * .72) * .09;
+      this.crystal.rotation.set(.15, .54 + this.angle * .21, 0);
+      this.crystal.scale.set(1.69 * pulse, 1.96 * pulse, 1.69 * pulse);
+    }
     this.gauge.geometry.setDrawRange(0, Math.max(6, Math.floor((0.08 + level * 0.92) * this.gaugeSegments / 6) * 6));
     const vertices = this.bars.geometry.attributes.position;
     const colors = this.bars.geometry.attributes.color;
@@ -283,7 +356,7 @@ export class VoiceScene {
       this.wavePositions[offset + 2] = 0;
     }
     this.wave.geometry.attributes.position.needsUpdate = true;
-    if (this.bloom) this.bloom.strength = (0.52 + level * 0.22) * this.glow;
+    if (this.bloom) this.bloom.strength = (0.36 + level * 0.25) * this.glow;
     if (this.transparent) this.renderer.render(this.scene, this.camera);
     else this.composer.render();
     this.frame++;

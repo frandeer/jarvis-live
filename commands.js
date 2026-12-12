@@ -115,17 +115,60 @@ function duration(text) {
 const TIMER_PATTERNS = [
   /^(.+?)\s*(?:동안\s*)?타이머(?:를)?(?:\s*(?:설정|시작|맞추기|맞춰(?:\s*(?:줘|주세요|줄래|줄래요))?|설정해(?:\s*(?:줘|주세요|줄래|줄래요))?|시작해(?:\s*(?:줘|주세요|줄래|줄래요))?))?$/u,
   /^타이머(?:를)?\s+(.+?)(?:으로|로)?(?:\s*(?:설정|시작|맞추기|맞춰(?:\s*(?:줘|주세요|줄래|줄래요))?|설정해(?:\s*(?:줘|주세요|줄래|줄래요))?|시작해(?:\s*(?:줘|주세요|줄래|줄래요))?))?$/u,
+  /^(.+?)(?:으로|로)\s*타이머(?:를)?\s*(?:설정(?:해)?|시작(?:해)?|맞춰|켜|걸어|해)(?:\s*(?:줘|주세요|줄래|줄래요))?$/u,
+  /^(.+?)\s*(?:동안\s*)?타이머(?:를)?\s*(?:켜|걸어|해)(?:\s*(?:줘|주세요|줄래|줄래요))?$/u,
+  /^타이머(?:를)?\s+(.+?)(?:으로|로)?\s*(?:켜|걸어|해)(?:\s*(?:줘|주세요|줄래|줄래요))?$/u,
   /^(.+?)\s*(?:뒤|후)(?:에)?\s*알려\s*(?:줘|주세요|줄래|줄래요)$/u,
-  /^(?:set|start)\s+(?:a\s+|the\s+)?timer\s+for\s+(.+)$/u,
+  /^(?:please\s+)?(?:set|start)\s+(?:a\s+|the\s+)?timer\s+for\s+(.+?)(?:\s+please)?$/u,
   /^(?:a\s+|the\s+)?timer\s+for\s+(.+)$/u,
-  /^(?:set|start)\s+(?:a\s+)?(.+?)\s+timer$/u,
+  /^(?:please\s+)?(?:set|start)\s+(?:a\s+)?(.+?)\s+timer(?:\s+please)?$/u,
   /^remind me in\s+(.+)$/u,
+];
+
+// Each expression describes a whole utterance; no substring can trigger an action.
+const HELP_PATTERNS = [
+  /^(?:도움말|도움|명령어|사용법)(?:을|를)?(?:\s*(?:좀\s*)?(?:알려|보여)\s*(?:줘|주세요|줄래|줄래요))?$/u,
+  /^도와\s*(?:줘|주세요|줄래|줄래요)$/u,
+  /^(?:(?:지원(?:되는|하는)|가능한|사용\s*(?:가능한|할\s*수\s*있는)|(?:할|쓸)\s*수\s*있는)\s*)?(?:명령어|명령|기능)(?:\s*(?:목록|리스트))?(?:이|가|은|는|을|를)?(?:\s*(?:좀\s*)?(?:뭐(?:야|예요|가\s*있어)?|무엇(?:이야|인가요)|어떤\s*게\s*있어|있어|있어요|있나요|알려\s*(?:줘|주세요|줄래|줄래요)|보여\s*(?:줘|주세요|줄래|줄래요)))?$/u,
+  /^(?:무슨|어떤)\s*(?:명령어|명령|기능)(?:이|가|을|를)?\s*(?:(?:할|쓸|사용할)\s*수\s*있(?:어|어요|니|나요|지)|있(?:어|어요|니|나요|지)|지원(?:해|해요|하니|하나요))$/u,
+  /^(?:무엇(?:을|이)?|뭐(?:를)?|뭘)\s*할\s*수\s*있(?:어|어요|니|나요|지|습니까)$/u,
+  /^(?:help(?: me)?(?: please)?|show(?: me)?(?: the)? help|commands|command list|(?:list of |available |supported )commands|(?:show(?: me)?|list)(?: the)?(?: available| supported| all)? commands|(?:show(?: me)?|list)(?: the)? list of commands)$/u,
+  /^(?:what can (?:you|i) do|what can i ask you|what can you help(?: me)? with|what commands (?:are (?:available|supported)|do you support|can (?:you|i) (?:use|run|do))|what are (?:(?:the )?(?:available|supported)|your) commands)$/u,
+];
+
+const DIRECT_INTENTS = [
+  ['date', [
+    /^(?:오늘(?:은|이|의)?\s*)?(?:날짜(?:가|는|를)?(?:\s*(?:뭐야|뭐예요|알려\s*(?:줘|주세요|줄래|줄래요)|보여\s*(?:줘|주세요)))?|(?:며칠|몇\s*월\s*몇\s*일|무슨\s*요일|요일)(?:이야|이에요|인가요|이지|이니|입니까)?)$/u,
+    /^(?:date|today(?:'s)? date|what(?:'s| is) (?:the |today(?:'s)? )?date(?: today)?|what day is it(?: today)?|what day of the week is it(?: today)?)$/u,
+  ]],
+  ['focus', [
+    /^집중\s*모드(?:를)?(?:\s*(?:켜기|켜(?:\s*(?:줘|주세요|줄래|줄래요))?|시작(?:해(?:\s*(?:줘|주세요))?)?|활성화(?:해(?:\s*(?:줘|주세요))?)?))?$/u,
+    /^(?:focus mode|(?:turn on|enable|start) (?:the )?focus mode)$/u,
+  ]],
+  ['unfocus', [
+    /^(?:집중\s*모드(?:를)?\s*(?:끄기|꺼(?:\s*(?:줘|주세요|줄래|줄래요))?|종료(?:해(?:\s*(?:줘|주세요))?)?|해제(?:해(?:\s*(?:줘|주세요))?)?)|기본\s*화면(?:으로)?(?:\s*(?:돌아가(?:\s*(?:줘|주세요))?|보여\s*(?:줘|주세요)))?)$/u,
+    /^(?:(?:turn off|disable|exit) (?:the )?focus mode|(?:back to )?(?:the )?(?:normal view|default screen))$/u,
+  ]],
+  ['history', [
+    /^(?:작업\s*기록|작업\s*내역)(?:을|를)?(?:\s*(?:보여|열어|알려)\s*(?:줘|주세요|줄래|줄래요)|\s*확인(?:해(?:\s*(?:줘|주세요))?)?)?$/u,
+    /^(?:(?:show(?: me)?|open|check) (?:the )?)?(?:task|activity|work) history$/u,
+  ]],
+  ['settings', [
+    /^설정(?:을)?(?:\s*(?:열기|열어(?:\s*(?:줘|주세요|줄래|줄래요))?|보여\s*(?:줘|주세요)))?$/u,
+    /^(?:(?:open|show(?: me)?) (?:the )?)?settings$/u,
+  ]],
+  ['usage', [
+    /^(?:codex|코덱스)(?:의)?\s*(?:(?:남은\s*)?사용량(?:이|은|을|를)?(?:\s*(?:알려\s*(?:줘|주세요|줄래|줄래요)|보여\s*(?:줘|주세요)|확인(?:해(?:\s*(?:줘|주세요))?)?|(?:얼마나|얼마)\s*남았(?:어|어요|니|나요|지)?))?|(?:얼마나|얼마)\s*남았(?:어|어요|니|나요|지)?)$/u,
+    /^(?:(?:show(?: me)?|check) (?:the )?)?codex usage$/u,
+    /^how much codex(?: usage)? (?:is )?(?:left|remaining)$/u,
+  ]],
 ];
 
 /** Interpret a single text command without invoking any device or browser API. */
 export function parseCommand(text) {
   if (typeof text !== 'string' || text.length > 500) return { type: 'unknown' };
   const normalized = text.normalize('NFKC').toLowerCase().replace(/\s+/gu, ' ').trim();
+  if (normalized === '?') return { type: 'help' };
   const question = /[?？][.!?。！？]*$/u.test(normalized);
   const command = normalized
     .replace(/[.!?。！？]+$/u, '').trim()
@@ -139,18 +182,30 @@ export function parseCommand(text) {
     if (id && !(question && /(?:열어|켜|실행해|실행시켜)$/u.test(command))) return { type: 'open', id };
   }
 
-  if (/^(?:(?:현재|지금|맥|컴퓨터|시스템)\s*)?상태(?:를)?(?:\s*(?:알려\s*(?:줘|주세요|줄래|줄래요)|보여\s*(?:줘|주세요)|확인(?:해(?:줘|주세요)?)?|어때|어때요))?$/u.test(command)
-    || /^(?:(?:show|check)\s+)?(?:(?:my|the|mac|system|computer)\s+)*(?:status|system status)$/u.test(command)
-    || /^what(?:'s| is) (?:my |the )?(?:mac |system |computer )?status$/u.test(command)) return { type: 'status' };
-  if (/^(?:(?:지금|현재)\s*)?(?:몇\s*시(?:야|예요|인가요|니)?|시간(?:을)?(?:\s*(?:알려\s*(?:줘|주세요|줄래|줄래요)|보여\s*(?:줘|주세요)))?)$/u.test(command)
-    || /^(?:time|current time|what time is it|what(?:'s| is) the time|tell me the time)$/u.test(command)) return { type: 'time' };
-  if (/^(?:도움말|도움|명령어|사용법)(?:을|를)?(?:\s*(?:알려\s*(?:줘|주세요)|보여\s*(?:줘|주세요)))?$/u.test(command)
-    || /^(?:무엇|뭐)(?:을|를)?\s*할 수 있(?:어|어요|니|나요)$/u.test(command)
-    || /^(?:help|show help|commands|what can you do)$/u.test(command)) return { type: 'help' };
+  if (/^(?:(?:현재|지금|맥|컴퓨터|시스템)\s*)?상태(?:가|는|를)?(?:\s*(?:좀\s*)?(?:알려\s*(?:줘|주세요|줄래|줄래요)|보여\s*(?:줘|주세요)|확인(?:해(?:\s*(?:줘|주세요))?)?|어때|어때요|어떤가요))?$/u.test(command)
+    || /^(?:(?:show(?: me)?|check)\s+)?(?:(?:my|the|mac|system|computer)\s+)*(?:status|system status)$/u.test(command)
+    || /^(?:what(?:'s| is)|how is) (?:my |the )?(?:mac |system |computer )?status$/u.test(command)) return { type: 'status' };
+  if (/^(?:(?:지금|현재)\s*)?(?:시간(?:이|을|은)?\s*)?몇\s*시(?:야|예요|인가요|니|지|인지\s*알려\s*(?:줘|주세요))?$/u.test(command)
+    || /^(?:(?:지금|현재)\s*)?시간(?:이|을|은)?(?:\s*(?:좀\s*)?(?:뭐야|뭐예요|알려\s*(?:줘|주세요|줄래|줄래요)|보여\s*(?:줘|주세요)))?$/u.test(command)
+    || /^(?:time|current time|what time is it(?: now)?|what(?:'s| is) the time(?: now)?|tell me (?:the time|what time it is))$/u.test(command)) return { type: 'time' };
+
+  // NFKC turns the stray ㅇ in 명령ㅇ어 into U+110B. Fix typos only for help.
+  const helpCommand = command.replace(/명령\u110b어|명령어어|명렁어/gu, '명령어');
+  if (HELP_PATTERNS.some(pattern => pattern.test(helpCommand))) return { type: 'help' };
+
+  for (const [type, patterns] of DIRECT_INTENTS) {
+    if (patterns.some(pattern => pattern.test(command))) {
+      // As with app launches, bare verbs in a question can ask about a state.
+      if (question && ['focus', 'unfocus', 'settings'].includes(type) && /(?:켜|꺼|열어)$/u.test(command)) return { type: 'unknown' };
+      return { type };
+    }
+  }
   if (/^(?:타이머(?:를)?\s*)?(?:취소(?:해(?:\s*(?:줘|주세요|줄래|줄래요))?)?|멈춰(?:\s*(?:줘|주세요))?|중지(?:해(?:\s*(?:줘|주세요))?)?)$/u.test(command)
     || /^(?:cancel|stop)(?:\s+(?:the\s+)?timer)?$/u.test(command)) return { type: 'cancel' };
-  if (/^타이머(?:의|가|는)?\s*(?:남은\s*시간(?:을)?(?:\s*(?:알려\s*(?:줘|주세요)|보여\s*(?:줘|주세요)))?|얼마나\s*남았(?:어|어요|니|나요)?|몇\s*(?:분|초)\s*남았(?:어|어요|니|나요)?)$/u.test(command)
-    || /^(?:timer remaining|remaining (?:time )?(?:on|for) (?:the )?timer|how (?:much time|long) (?:is )?(?:left|remaining) (?:on|for) (?:the )?timer)$/u.test(command)) return { type: 'remaining' };
+  if (/^타이머(?:의|가|는)?\s*(?:남은\s*시간(?:이|을|은)?(?:\s*(?:얼마야|얼마예요|알려\s*(?:줘|주세요)|보여\s*(?:줘|주세요)))?|얼마나\s*남았(?:어|어요|니|나요|지)?|몇\s*(?:분|초)(?:이나)?\s*남았(?:어|어요|니|나요|지)?)$/u.test(command)
+    || /^남은\s*타이머\s*시간(?:을)?(?:\s*(?:알려|보여)\s*(?:줘|주세요))?$/u.test(command)
+    || /^(?:(?:얼마나|얼마)\s*남았(?:어|어요|니|나요|지)?|몇\s*(?:분|초)(?:이나)?\s*남았(?:어|어요|니|나요|지)?|남은\s*시간(?:을)?(?:\s*(?:알려|보여)\s*(?:줘|주세요))?)$/u.test(command)
+    || /^(?:timer remaining|remaining (?:time )?(?:on|for) (?:the |my )?timer|how (?:much(?: time)?|long) (?:is )?(?:left|remaining)(?: (?:on|for) (?:the |my )?timer)?|how much longer)$/u.test(command)) return { type: 'remaining' };
 
   for (const pattern of TIMER_PATTERNS) {
     const match = command.match(pattern);
@@ -159,4 +214,25 @@ export function parseCommand(text) {
     if (seconds !== null) return { type: 'timer', seconds };
   }
   return { type: 'unknown' };
+}
+
+// Suggestions are displayed only. A user must submit a full command or choose one.
+export function commandSuggestions(value, timerActive = false) {
+  const text = value.normalize('NFKC').toLowerCase().replace(/\s+/gu, '');
+  if (!text) return timerActive ? ['타이머 남은 시간','타이머 취소'] : [];
+  if (/타이머|timer|남은시간|남았|취소|분|초/.test(text)) {
+    if (timerActive) return ['타이머 남은 시간','타이머 취소'];
+    const length = text.match(/^(\d{1,5}(?:시간|분|초))$/u)?.[1];
+    if (length && parseCommand(length + ' 타이머').type === 'timer') return [length + ' 타이머'];
+    return ['5분 타이머','25분 타이머'];
+  }
+  const app = APPS.get(text);
+  if (app) return [text + ' 열어줘'];
+  if (/코덱스|codex|사용량|한도/.test(text)) return ['코덱스 사용량'];
+  if (/집중|모드|화면|focus/.test(text)) return ['집중 모드','기본 화면'];
+  if (/작업|기록|history/.test(text)) return ['작업 기록'];
+  if (/설정|마이크|오디오|settings/.test(text)) return ['설정 열어줘'];
+  if (/시간|몇시|시각|날짜|오늘|요일|time|date/.test(text)) return ['몇 시야','오늘 날짜'];
+  if (/맥|mac|상태|메모리|cpu|램/.test(text)) return ['맥 상태'];
+  return [];
 }

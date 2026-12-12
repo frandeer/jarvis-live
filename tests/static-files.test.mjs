@@ -122,7 +122,7 @@ test('all dashboard and mini module imports can be served', async t => {
     maps.push(JSON.parse(match[1]).imports);
   }
   assert.deepEqual(maps[0], maps[1]);
-  for (const path of ['/style.css', '/assistant.css', '/node_modules/lucide/dist/umd/lucide.js']) {
+  for (const path of ['/style.css', '/assistant.css', '/designs.css', '/node_modules/lucide/dist/umd/lucide.js']) {
     assert.equal((await request(path)).status, 200, path);
   }
   const queue = ['/assistant.js', '/app.js', '/mini.js'], visited = new Set();

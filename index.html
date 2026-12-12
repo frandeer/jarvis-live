@@ -3,42 +3,176 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#070d12" />
+  <meta name="theme-color" content="#030b17" />
   <title>JARVIS · Mac Assistant</title>
   <link rel="icon" href="data:," />
   <link rel="stylesheet" href="/style.css" />
   <link rel="stylesheet" href="/assistant.css" />
+  <link rel="stylesheet" href="/designs.css" />
   <script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
 </head>
 <body>
-  <main id="app">
-    <div class="main-brand"><h1 aria-label="JARVIS"><span aria-hidden="true">J</span><span aria-hidden="true">A</span><span aria-hidden="true">R</span><span aria-hidden="true">V</span><span aria-hidden="true">I</span><span aria-hidden="true">S</span><span class="brand-dot" aria-hidden="true"></span></h1></div>
+  <main id="app" data-design="orbit">
+    <canvas id="horizon" aria-hidden="true"></canvas>
     <header>
-      <div class="header-actions"><div class="system-state"><span id="state-dot" class="state-dot"></span><span id="state-label">STANDBY</span></div><button id="quick-connect" aria-pressed="false" title="마이크·앱 오디오·전체 화면 시작"><i data-lucide="power"></i><span>시작</span></button><button id="quick-fullscreen" aria-label="전체 화면" title="전체 화면"><i data-lucide="maximize"></i></button><button id="settings-open" aria-label="설정" title="설정"><i data-lucide="settings-2"></i></button></div>
+      <div class="identity">
+        <h1 aria-label="JARVIS">
+          <svg class="sigil" viewBox="0 0 48 48" aria-hidden="true" fill="none">
+            <defs>
+              <linearGradient id="halo" x1="0" y1="0.2" x2="1" y2=".85">
+                <stop stop-color="#efffff"/><stop offset=".5" stop-color="#96eaff"/><stop offset="1" stop-color="#458eb5"/>
+              </linearGradient>
+            </defs>
+            <g stroke="url(#halo)" stroke-width="1.6" transform="rotate(32 24 24)">
+              <circle cx="24" cy="24" r="20" stroke-opacity=".65"/>
+              <ellipse cx="24" cy="24" rx="14" ry="20"/>
+              <ellipse cx="24" cy="24" rx="6.3" ry="20"/>
+              <path d="M2 24h44" stroke-opacity=".6"/>
+            </g>
+          </svg>
+          <svg class="alloy" viewBox="0 0 52 48" fill="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="nickel" x2=".72" y2="1"><stop stop-color="white"/><stop offset=".4" stop-color="#aeb6c5"/><stop offset=".5" stop-color="#f9fdff"/><stop offset="1" stop-color="#647489"/></linearGradient>
+              <linearGradient id="edges" x2="1" y2="0"><stop stop-color="#6e7e92"/><stop offset=".42" stop-color="#edf3ff"/><stop offset="1" stop-color="#5b6577"/></linearGradient>
+            </defs>
+            <path d="M1 16 26 2l25 14-7 4-18-10L8 20Z" fill="url(#nickel)"/>
+            <path d="m1 16 7 4 18-10 18 10 7-4v3l-7 4-18-10L8 23l-7-4Z" fill="#435064"/>
+            <path d="m1 22 7 4v3l14 8v8L1 33Z" fill="url(#nickel)"/>
+            <path d="m51 22-7 4v3l-14 8v8l21-12Z" fill="url(#edges)"/>
+            <path d="m26 16 12 7-12 7-12-7Z" fill="#ffb95e"/>
+            <path d="m14 23 12 7v4l-12-7Z" fill="#ef6525"/>
+            <path d="m38 23-12 7v4l12-7Z" fill="#a8401a"/>
+          </svg>
+          <span class="type-only" aria-hidden="true">JARVIS</span>
+          <svg class="wordmark" viewBox="0 0 172 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linejoin="round">
+            <path d="M1 15v1c0 4.3 2.65 6 7 6h5c4.6 0 7-2.2 7-6.5V2"/>
+            <path d="M31 22.5 43.5 2h1L57 22.5M39 15h13"/>
+            <path d="M69 22V2h15.5C93 2 93 13.4 84.5 13.4H75m7 0L91 22"/>
+            <path d="m101 1.5 12 20.6h1l12-20.6M138 2v20"/>
+            <path d="M171 2h-14.5c-7.6 0-7.6 10 0 10h8.8c7.6 0 7.6 10 0 10H150"/>
+          </svg>
+        </h1>
+        <span data-connection>연결 중</span>
+      </div>
+      <div id="design-switcher" role="group" aria-label="디자인 선택">
+        <button type="button" data-view="orbit" title="투명 HUD" aria-pressed="true"><small>01</small>Orbit</button>
+        <button type="button" data-view="glass" title="블랙 글라스" aria-pressed="false"><small>02</small>Glass</button>
+        <button type="button" data-view="prism" title="메탈 홀로그램" aria-pressed="false"><small>03</small>Prism</button>
+      </div>
+      <div class="header-actions">
+        <div id="dashboard-clock"><span id="clock-date"></span><time id="clock-time"></time></div>
+        <button id="quick-connect" aria-pressed="false" title="마이크·앱 오디오·전체 화면 시작"><i data-lucide="audio-lines"></i><span>오디오 시작</span></button>
+        <button id="focus-mode" aria-label="집중 모드" aria-pressed="false" title="집중 모드"><i data-lucide="panel-left-close"></i></button>
+        <button id="quick-fullscreen" aria-label="전체 화면" title="전체 화면"><i data-lucide="maximize-2"></i></button>
+        <button id="settings-open" aria-label="설정" title="설정"><i data-lucide="settings"></i></button>
+      </div>
     </header>
-    <div id="scene" role="group" aria-label="음성에 반응하는 원형 게이지와 입자 코어">
-      <div id="dashboard-clock"><span id="clock-date"></span><time id="clock-time"></time></div>
-      <div id="core-caption"><span id="core-symbol" aria-hidden="true"><i data-lucide="aperture"></i></span><span id="core-eyebrow">JARVIS</span><strong id="core-word">명령 대기</strong><span id="core-task" hidden></span></div>
-      <div class="scene-readouts"><div><span>SIGNAL</span><strong id="hud-signal">−∞ <small>dBFS</small></strong></div><div class="readout-right"><span id="hud-source">INPUT OFF</span><strong id="hud-peak">PEAK −∞</strong></div></div>
-      <div id="mic-monitor"><button id="mic-quick" aria-label="마이크 켜기" title="마이크 켜기"><i data-lucide="mic"></i></button><div class="mic-track"><span id="mic-monitor-state">MIC OFF</span><div id="mic-bars" role="meter" aria-label="사용자 마이크 입력" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div></div></div>
+    <dialog id="history-dialog" aria-label="작업 기록 전체"></dialog>
+    <div class="workspace">
+      <section class="center" aria-label="자비스">
+        <div id="scene" role="group" aria-label="오디오에 반응하는 입체 코어">
+          <div class="projection" aria-hidden="true"></div>
+          <div class="reticle" aria-hidden="true">
+            <svg viewBox="0 0 600 600">
+              <g fill="none" stroke="currentColor">
+                <circle cx="300" cy="300" r="279" stroke-dasharray="1 5.087" opacity=".52" stroke-width="4"/>
+                <circle cx="300" cy="300" r="287" stroke-dasharray="135 90.411" stroke-dashoffset="67.5" opacity=".38"/>
+                <circle cx="300" cy="300" r="263" stroke-dasharray="26 9 1 9 1 9 26 125.56" stroke-dashoffset="40" opacity=".48"/>
+                <g id="cross">
+                  <path d="M300 1v16m-6-7h12M0 300h39m522 0h39M300 583v16m-6-9h12"/>
+                  <path d="M300 39l-5-8h10zM300 561l5 8h-10z" fill="currentColor"/>
+                </g>
+                <path d="M40 190v-9l28-28h9 M560 190v-9l-28-28h-9 M40 410v9l28 28h9 M560 410v9l-28 28h-9" opacity=".65"/>
+              </g>
+            </svg>
+            <b></b><b></b>
+          </div>
+          <div id="core-caption">
+            <span id="core-symbol" aria-hidden="true"><i data-lucide="aperture"></i></span>
+            <span id="core-eyebrow">JARVIS</span>
+            <strong id="core-word">명령 대기</strong>
+            <span id="core-task" hidden></span>
+          </div>
+        </div>
+        <section id="assistant" aria-label="자비스 명령">
+          <div class="response"><span id="reply" role="status">무엇을 도와드릴까요?</span><button id="countdown" hidden title="타이머 취소"></button></div>
+          <form id="command-form">
+            <button type="button" id="shortcuts" aria-label="명령 목록" aria-expanded="false" aria-controls="actions" title="명령 목록"><i data-lucide="layout-grid"></i></button>
+            <input id="command" aria-label="자비스 명령 입력" placeholder="자비스에게 명령하세요" maxlength="120" autocomplete="off" spellcheck="false" />
+            <kbd>⌘ K</kbd>
+            <button type="button" id="read-aloud" aria-pressed="false" aria-label="답변 읽기" title="답변 읽기"><i data-lucide="volume-2"></i></button>
+            <button id="send" aria-label="명령 실행" title="명령 실행"><i data-lucide="arrow-up"></i></button>
+          </form>
+          <dialog id="actions" aria-labelledby="actions-title">
+            <div class="panel-heading"><h2 id="actions-title">지원하는 명령어</h2><button id="actions-close" aria-label="명령 목록 닫기"><i data-lucide="x"></i></button></div>
+            <p>예시를 누르면 바로 실행합니다. 명령창에 직접 입력해도 돼요.</p>
+          </dialog>
+          <div class="suggestions">
+            <button data-command="맥 상태"><i data-lucide="monitor"></i>맥 상태</button>
+            <button data-command="5분 타이머"><i data-lucide="timer"></i>5분 타이머</button>
+            <button data-command="도움말"><i data-lucide="list"></i>명령어 보기</button>
+          </div>
+        </section>
+      </section>
+      <aside class="instruments" aria-label="Mac 제어">
+        <section class="panel metrics" aria-label="시스템 상태">
+          <h2><i data-lucide="activity"></i>시스템 상태</h2>
+          <div class="cpu">
+            <div class="reading"><span>CPU</span><strong><span data-cpu>—</span><small>%</small></strong></div>
+            <svg viewBox="0 0 240 56" preserveAspectRatio="none" class="plot" aria-hidden="true">
+              <defs><linearGradient id="cpu-fill" x2="0" y2="1"><stop stop-color="#25e4ff" stop-opacity=".42"/><stop offset="1" stop-color="#048fff" stop-opacity=".02"/></linearGradient></defs>
+              <path d="M0 5h240M0 28h240M0 51h240" stroke="#80cfff" opacity=".2" stroke-dasharray="2 4"/>
+              <path data-cpu-area fill="url(#cpu-fill)"/>
+              <path data-cpu-line fill="none" stroke="#52e7ff" stroke-width="1.8" vector-effect="non-scaling-stroke"/>
+              <circle data-cpu-dot r="3" fill="#affaff"/>
+            </svg>
+          </div>
+          <div class="memory" title="전체 물리 메모리에서 여유 메모리를 제외한 비율">
+            <div class="reading"><span>메모리</span><strong><span data-memory>—</span><small>%</small></strong></div>
+            <div data-memory-track role="meter" aria-label="메모리 사용률" aria-valuemin="0" aria-valuemax="100"></div>
+          </div>
+          <div class="uptime"><span>가동 시간</span><strong data-uptime>—</strong></div>
+        </section>
+        <section class="panel launcher">
+          <h2><i data-lucide="blocks"></i>빠른 실행</h2>
+          <div class="apps">
+            <button data-open="finder"><i data-lucide="folder-closed"></i>Finder</button>
+            <button data-open="safari"><i data-lucide="compass"></i>Safari</button>
+            <button data-open="notes"><i data-lucide="notebook-pen"></i>메모</button>
+            <button data-open="calendar"><i data-lucide="calendar-days"></i>캘린더</button>
+            <button data-open="calculator"><i data-lucide="calculator"></i>계산기</button>
+            <button data-open="music"><i data-lucide="music-2"></i>음악</button>
+          </div>
+        </section>
+        <section class="panel audio-panel">
+          <div class="audio-top">
+            <h2><i data-lucide="audio-lines"></i>오디오</h2>
+            <div class="system-state"><span id="state-dot" class="state-dot"></span><span id="state-label">STANDBY</span></div>
+          </div>
+          <div id="mic-monitor">
+            <button id="mic-quick" aria-label="마이크 켜기" title="마이크 켜기"><i data-lucide="mic-off"></i></button>
+            <div class="mic-track">
+              <div id="mic-bars" role="meter" aria-label="사용자 마이크 입력" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+              <div class="scene-readouts"><span id="mic-monitor-state">MIC OFF</span><span id="hud-source">INPUT OFF</span><strong id="hud-signal">−∞ <small>dBFS</small></strong><span id="hud-peak">PEAK −∞</span></div>
+            </div>
+          </div>
+        </section>
+      </aside>
+      <aside id="connection-panel" aria-label="작업 요약">
+        <section class="panel activity">
+          <div class="feed-head"><h2><i data-lucide="list-checks"></i>작업 기록</h2><button id="expand-feed" title="작업 기록 펼치기" aria-label="작업 기록 펼치기" aria-expanded="false" aria-controls="task-feed"><i data-lucide="expand"></i></button></div>
+          <section id="task-current" aria-label="최신 작업">
+            <div class="task-meta"><span id="task-kicker">작업 알림</span><time id="task-time"></time></div>
+            <p id="task-state">알림 대기</p><p id="task-summary"></p>
+          </section>
+          <ol id="task-feed" tabindex="0" aria-label="작업 요약 기록"></ol>
+        </section>
+        <section class="panel" id="usage-panel" aria-label="Codex 사용량">
+          <h2><i data-lucide="terminal"></i>Codex 사용량</h2>
+          <div id="usage-bars"></div><span id="usage-note">사용량 조회값 없음</span>
+        </section>
+      </aside>
     </div>
-    <section id="assistant" aria-label="자비스 명령">
-      <div class="response"><span id="reply" role="status">무엇을 도와드릴까요?</span><button id="countdown" hidden title="타이머 취소"></button></div>
-      <form id="command-form">
-        <button type="button" id="shortcuts" aria-label="명령 목록" aria-expanded="false" aria-controls="actions" title="명령 목록"><i data-lucide="layout-grid"></i></button>
-        <input id="command" aria-label="자비스 명령 입력" placeholder="메모 열어줘, 맥 상태, 5분 타이머" maxlength="120" autocomplete="off" spellcheck="false" />
-        <kbd>⌘ K</kbd>
-        <button type="button" id="read-aloud" aria-pressed="false" aria-label="답변 읽기" title="답변 읽기"><i data-lucide="volume-2"></i></button>
-        <button id="send" aria-label="명령 실행" title="명령 실행"><i data-lucide="arrow-up"></i></button>
-      </form>
-      <div id="actions" hidden aria-label="빠른 명령"></div>
-    </section>
-    <aside id="connection-panel" aria-label="작업 요약">
-      <div class="panel-heading"><h2>작업</h2><span class="feed-origin">JARVIS 알림</span></div>
-      <section id="task-current" aria-label="최신 작업"><span id="task-kicker">작업 알림</span><p id="task-state">알림 대기</p><p id="task-summary"></p></section>
-      <ol id="task-feed" aria-label="작업 요약 기록"></ol>
-      <section id="usage-panel" aria-label="Codex 사용량"><div id="usage-bars"></div><span id="usage-note">사용량 조회값 없음</span></section>
-    </aside>
     <div id="error" role="alert" hidden></div>
     <dialog id="settings" aria-labelledby="settings-title">
       <div class="panel-heading"><h2 id="settings-title">설정</h2><button id="settings-close" aria-label="설정 닫기" title="설정 닫기"><i data-lucide="x"></i></button></div>
