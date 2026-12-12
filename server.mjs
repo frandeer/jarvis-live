@@ -7,11 +7,13 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { startUsageRefresh } from './usage-refresh.mjs';
 import { serveStatic } from './static-files.mjs';
+import { createMacStatus, openMacApp } from './mac.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const bridge = new AudioBridge(resolve(root, 'native-build/AION Audio Bridge.app/Contents/MacOS/AIONAudioBridge'));
 const clients = new Set();
 const lease = new ConnectionLease(() => bridge.stop());
+const macStatus = createMacStatus();
 let miniProcess = null;
 let lastUsageViewAt = Date.now();
 const stopUsageRefresh = startUsageRefresh(root, () => Date.now() - lastUsageViewAt < 120000);
@@ -36,9 +38,28 @@ function json(res, status, value) {
 }
 const server = http.createServer(async (req, res) => {
   try {
-    if (!localRequest(req)) { res.writeHead(403).end('Local origin required'); return; }
     const url = new URL(req.url, 'http://localhost');
+    if (!localRequest(req)) {
+      if (url.pathname.startsWith('/api/mac/')) json(res, 403, { error: '로컬 출처에서만 사용할 수 있습니다.' });
+      else res.writeHead(403).end('Local origin required');
+      return;
+    }
     if (url.pathname === '/account/usage.json') lastUsageViewAt = Date.now();
+    if (url.pathname.startsWith('/api/mac/')) {
+      if (url.pathname === '/api/mac/status' && req.method === 'GET') {
+        try { json(res, 200, macStatus()); }
+        catch { json(res, 500, { error: 'Mac 상태를 조회할 수 없습니다.' }); }
+        return;
+      }
+      if (url.pathname.startsWith('/api/mac/open/') && req.method === 'POST') {
+        if (req.headers['x-aion-control'] !== '1' || !req.headers.origin) { json(res, 403, { error: '같은 출처의 제어 요청이 필요합니다.' }); return; }
+        const result = await openMacApp(url.pathname.slice('/api/mac/open/'.length));
+        json(res, result.status, result.body);
+        return;
+      }
+      json(res, 404, { error: '요청한 기능을 찾을 수 없습니다.' });
+      return;
+    }
     if (url.pathname === '/api/bridge/events' && req.method === 'GET') {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'Connection': 'keep-alive' });
       res.write(`data: ${JSON.stringify(bridge.status())}\n\n`);

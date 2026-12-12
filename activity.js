@@ -21,7 +21,7 @@ export function coreCaption({ demo, micActive, appActive, micLevel, appLevel, re
   if (activity) return { eyebrow: 'TASK UPDATE', text: activity.keyword, kind: activity.status };
   if (requesting) return { eyebrow: 'CONNECTING', text: '연결 중', kind: 'waiting' };
   if (micActive || appActive) return { eyebrow: 'READY', text: '대기 중', kind: 'ready' };
-  return { eyebrow: 'JARVIS', text: '연결 대기', kind: 'idle' };
+  return { eyebrow: 'JARVIS', text: '명령 대기', kind: 'idle' };
 }
 
 export function sameActivity(first, second) {

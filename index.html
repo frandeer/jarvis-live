@@ -4,9 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#070d12" />
-  <title>JARVIS · Voice Core</title>
+  <title>JARVIS · Mac Assistant</title>
   <link rel="icon" href="data:," />
   <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/assistant.css" />
   <script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
 </head>
 <body>
@@ -17,10 +18,21 @@
     </header>
     <div id="scene" role="group" aria-label="음성에 반응하는 원형 게이지와 입자 코어">
       <div id="dashboard-clock"><span id="clock-date"></span><time id="clock-time"></time></div>
-      <div id="core-caption"><span id="core-symbol" aria-hidden="true"><i data-lucide="aperture"></i></span><span id="core-eyebrow">JARVIS</span><strong id="core-word">연결 대기</strong><span id="core-task" hidden></span></div>
+      <div id="core-caption"><span id="core-symbol" aria-hidden="true"><i data-lucide="aperture"></i></span><span id="core-eyebrow">JARVIS</span><strong id="core-word">명령 대기</strong><span id="core-task" hidden></span></div>
       <div class="scene-readouts"><div><span>SIGNAL</span><strong id="hud-signal">−∞ <small>dBFS</small></strong></div><div class="readout-right"><span id="hud-source">INPUT OFF</span><strong id="hud-peak">PEAK −∞</strong></div></div>
       <div id="mic-monitor"><button id="mic-quick" aria-label="마이크 켜기" title="마이크 켜기"><i data-lucide="mic"></i></button><div class="mic-track"><span id="mic-monitor-state">MIC OFF</span><div id="mic-bars" role="meter" aria-label="사용자 마이크 입력" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div></div></div>
     </div>
+    <section id="assistant" aria-label="자비스 명령">
+      <div class="response"><span id="reply" role="status">무엇을 도와드릴까요?</span><button id="countdown" hidden title="타이머 취소"></button></div>
+      <form id="command-form">
+        <button type="button" id="shortcuts" aria-label="명령 목록" aria-expanded="false" aria-controls="actions" title="명령 목록"><i data-lucide="layout-grid"></i></button>
+        <input id="command" aria-label="자비스 명령 입력" placeholder="메모 열어줘, 맥 상태, 5분 타이머" maxlength="120" autocomplete="off" spellcheck="false" />
+        <kbd>⌘ K</kbd>
+        <button type="button" id="read-aloud" aria-pressed="false" aria-label="답변 읽기" title="답변 읽기"><i data-lucide="volume-2"></i></button>
+        <button id="send" aria-label="명령 실행" title="명령 실행"><i data-lucide="arrow-up"></i></button>
+      </form>
+      <div id="actions" hidden aria-label="빠른 명령"></div>
+    </section>
     <aside id="connection-panel" aria-label="작업 요약">
       <div class="panel-heading"><h2>작업</h2><span class="feed-origin">JARVIS 알림</span></div>
       <section id="task-current" aria-label="최신 작업"><span id="task-kicker">작업 알림</span><p id="task-state">알림 대기</p><p id="task-summary"></p></section>
@@ -55,6 +67,7 @@
     </dialog>
   </main>
   <script src="/node_modules/lucide/dist/umd/lucide.js"></script>
+  <script type="module" src="/assistant.js"></script>
   <script type="module" src="/app.js"></script>
 </body>
 </html>

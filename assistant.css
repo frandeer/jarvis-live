@@ -1,0 +1,31 @@
+@media(min-width:651px) {
+  #app { display:grid; grid-template-rows:minmax(435px,1fr) auto; padding-right:340px; min-height:580px; }
+  #scene { position:relative; inset:auto; min-width:0; }
+  #error { bottom:120px; }
+}
+@media(min-width:651px) and (max-width:850px) { #app { padding-right:285px; } }
+#assistant { position:relative; z-index:5; width:min(680px,100% - 52px); margin:0 auto 22px; }
+#assistant [hidden] { display:none; }
+.response { display:flex; gap:10px; align-items:center; justify-content:center; min-height:32px; margin-bottom:6px; color:#b5d6e1; font-size:14px; line-height:1.55; text-align:center; word-break:keep-all; }
+#countdown { color:var(--gold); font:13px monospace; white-space:nowrap; min-height:28px; padding:4px 8px; border:1px solid #655d3b; }
+#command-form { display:flex; align-items:center; gap:4px; border:1px solid #325663; border-radius:14px; background:linear-gradient(110deg,#10232e,#0a181f); padding:5px; }
+#command-form:focus-within { border-color:#70bccb; box-shadow:0 0 24px #69d8f210; }
+#command { flex:1; min-width:0; color:#e0f9ff; font-size:15px; background:transparent; border:0; outline:none; }
+#command::placeholder { color:#83a5b3; }
+#command-form kbd { font:11px monospace; color:#96afba; padding:4px 6px; border:1px solid #304650; border-radius:5px; }
+#command:focus + kbd { visibility:hidden; }
+#assistant button { border-radius:9px; color:#9cc3d0; }
+#assistant button[aria-pressed=true], #assistant button[aria-expanded=true] { background:#183846; color:var(--ice); }
+#assistant #send { background:#a2ecf5; color:#09222d; }
+#send svg { stroke-width:2; }
+#actions { position:absolute; inset:auto 0 62px; background:#0b1921; border:1px solid #325663; border-radius:14px; box-shadow:0 8px 36px #0009; display:grid; grid-template-columns:repeat(3,1fr); padding:10px; gap:4px; }
+#actions button { font-size:13px; background:#10232d; }
+#actions button:hover { background:#1b3945; }
+@media(max-width:850px) {
+  #assistant { width:calc(100% - 32px); margin-bottom:16px; }
+  #command-form kbd { display:none; }
+  #command { font-size:14px; }
+  #command-form button { min-width:36px; padding:6px; }
+  #actions button { padding:4px; }
+  .response { font-size:13px; }
+}
