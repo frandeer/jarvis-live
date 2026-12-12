@@ -28,7 +28,7 @@ function fixture() {
     removeEventListener(type, listener) { if (listeners.get(type) === listener) listeners.delete(type); },
     setHidden(hidden) { this.hidden = hidden; listeners.get('visibilitychange')?.(); },
   };
-  const names = ['cpu', 'memory', 'memory-track', 'uptime', 'connection', 'cpu-line', 'cpu-area', 'cpu-dot'];
+  const names = ['cpu', 'memory', 'capacity', 'memory-track', 'uptime', 'connection', 'cpu-line', 'cpu-area', 'cpu-dot'];
   const elements = Object.fromEntries(names.map(name => [name, new FakeElement()]));
   const root = { ownerDocument: doc, dataset: {}, querySelector: selector => elements[selector.slice(6, -1)] || null };
   const setTimer = (callback, delay) => { const id = ++nextId; timers.set(id, { callback, at: now + delay }); return id; };
@@ -56,7 +56,7 @@ const sample = (cpu, memory = 42.6, uptime = 3 * 86400 + 2 * 3600 + 6 * 60) => (
 
 test('warms the first CPU reading quickly and renders measured status', async () => {
   const f = fixture(), calls = [];
-  const samples = [sample(null), sample(26.7), sample(28.4, 53, 3660)];
+  const samples = [{ ...sample(null), memoryUsed: 27.25 * 2 ** 30, memoryTotal: 64 * 2 ** 30 }, sample(26.7), sample(28.4, 53, 3660)];
   const cleanup = f.start((url, options) => { calls.push({ url, options }); return Promise.resolve(response(samples.shift())); });
   assert.equal(f.root.dataset.connection, 'pending');
   assert.equal(f.elements.cpu.textContent, '—');
@@ -67,9 +67,10 @@ test('warms the first CPU reading quickly and renders measured status', async ()
   assert.equal(f.root.dataset.connection, 'live');
   assert.equal(f.elements.connection.textContent, 'Mac 연결됨');
   assert.equal(f.elements.cpu.textContent, '—');
-  assert.equal(f.elements.memory.textContent, '43');
-  assert.equal(f.elements['memory-track'].getAttribute('aria-valuenow'), '43');
-  assert.equal(f.elements['memory-track'].style.getPropertyValue('--load'), '43%');
+  assert.equal(f.elements.memory.textContent, '42.6');
+  assert.equal(f.elements.capacity.textContent, '27.3 / 64 GB');
+  assert.equal(f.elements['memory-track'].getAttribute('aria-valuenow'), '42.6');
+  assert.equal(f.elements['memory-track'].style.getPropertyValue('--load'), '42.6%');
   assert.equal(f.elements.uptime.textContent, '3일 02시간 06분');
   assert.equal(f.elements['cpu-dot'].getAttribute('visibility'), 'hidden');
   assert.equal(f.elements['cpu-line'].getAttribute('d'), '');
@@ -87,6 +88,7 @@ test('warms the first CPU reading quickly and renders measured status', async ()
   assert.equal(calls.length, 3);
   assert.equal(f.elements.cpu.textContent, '28');
   assert.equal(f.elements.memory.textContent, '53');
+  assert.equal(f.elements.capacity.textContent, '');
   assert.equal(f.elements.uptime.textContent, '01시간 01분');
   assert.match(f.elements['cpu-line'].getAttribute('d'), /^M .* C /);
   assert.match(f.elements['cpu-area'].getAttribute('d'), / Z$/);

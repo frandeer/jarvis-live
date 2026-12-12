@@ -115,3 +115,83 @@ test('Typed hints are valid examples and never turn a bare app name into an acti
     for (const hint of commandSuggestions(text)) assert.notEqual(parseCommand(hint).type, 'unknown', hint);
   }
 });
+
+const favorites = [
+  { id: 'app-ego', name: 'ego lite', bundle: 'com.citrolabs.ego.lite' },
+  { id: 'app-ghostty', name: 'Ghostty', bundle: 'com.mitchellh.ghostty' },
+  { id: 'app-codex', name: 'Codex', bundle: 'com.openai.codex' },
+  { id: 'app-chrome', name: 'Google Chrome', bundle: 'com.google.Chrome' },
+  { id: 'app-cafe', name: 'Café Board', bundle: 'org.example.cafe' },
+];
+
+test('Opens only the explicitly supplied favorites using full names and their known aliases', () => {
+  const examples = new Map([
+    ['app-ego', ['이고 라이트 열어줘', '에고 라이트 실행해줘', 'ego lite 열어줘', 'EGOLITE 켜줘', 'open ego lite']],
+    ['app-ghostty', ['고스티 열어줘', '고스티 터미널 실행해줘', 'open Ghostty']],
+    ['app-codex', ['코덱스 열어줘', 'launch Codex']],
+    ['app-chrome', ['크롬 열어줘', '구글 크롬 열어줘', 'open Chrome', 'open Google Chrome']],
+    ['app-cafe', ['CAFÉ BOARD 열어줘', 'open Cafe\u0301 Board', 'ｏｐｅｎ Ｃａｆｅ́ Ｂｏａｒｄ']],
+  ]);
+  for (const [id, values] of examples) {
+    for (const text of values) assert.deepEqual(parseCommand(text, favorites), { type: 'open', id }, text);
+  }
+  for (const text of ['이고 라이트 열어줘', '고스티 열어줘', '코덱스 열어줘', '크롬 열어줘', 'Café Board 열어줘']) {
+    assert.deepEqual(parseCommand(text), { type: 'unknown' }, text);
+  }
+  assert.deepEqual(parseCommand('open cafe board', favorites), { type: 'unknown' }, 'accents must not be discarded');
+  assert.deepEqual(parseCommand('메모 열어줘', favorites), { type: 'open', id: 'notes' });
+});
+
+test('Favorite alias recognition depends on the correct bundle and current list', () => {
+  const wrongBundle = [{ id: 'app-unrelated', name: 'Unrelated', bundle: 'com.example.other' }];
+  for (const text of ['이고 라이트 열어줘', '고스티 열어줘', '코덱스 열어줘', '크롬 열어줘']) {
+    assert.deepEqual(parseCommand(text, wrongBundle), { type: 'unknown' }, text);
+  }
+  assert.deepEqual(parseCommand('이고 라이트 열어줘', favorites.slice(1)), { type: 'unknown' });
+  // Bundle IDs alone can be shared by differently named local apps.
+  assert.deepEqual(parseCommand('코덱스 열어줘', [{ id: 'app-chat', name: 'ChatGPT', bundle: 'com.openai.codex' }]), { type: 'unknown' });
+  assert.deepEqual(parseCommand('크롬 열어줘', null), { type: 'unknown' });
+  assert.deepEqual(parseCommand('사파리 열어줘', [null, {}, { id: 42, name: 'x', bundle: 'a' }]), { type: 'open', id: 'safari' });
+});
+
+test('Name collisions and sentence-shaped favorite names never trigger a launch', () => {
+  const ambiguous = [
+    { id: 'app-1', name: 'Studio', bundle: 'org.example.first' },
+    { id: 'app-2', name: 'studio', bundle: 'org.example.second' },
+    { id: 'app-3', name: 'Safari', bundle: 'org.example.not-safari' },
+    { id: 'app-4', name: 'Safari and Notes', bundle: 'org.example.compound' },
+    { id: 'app-5', name: '메모 열어줘 그리고 사파리', bundle: 'org.example.phrase' },
+    { id: 'app-6', name: 'notes app', bundle: 'org.example.notes' },
+    { id: 'app-8', name: '사파리랑 메모', bundle: 'org.example.compound-ko' },
+    { id: 'app-9', name: 'Safari after Notes', bundle: 'org.example.compound-en' },
+    ...favorites,
+    { id: 'app-7', name: '고스티', bundle: 'org.example.other' },
+  ];
+  for (const text of ['studio 열어줘', 'open studio', 'open safari', 'open safari and notes', '메모 열어줘 그리고 사파리 열어줘', '사파리랑 메모 열어줘', 'open safari after notes', 'open notes app', '고스티 열어줘']) {
+    assert.deepEqual(parseCommand(text, ambiguous), { type: 'unknown' }, text);
+  }
+  assert.deepEqual(parseCommand('ego lite 열어줘 그리고 사파리 열어줘', favorites), { type: 'unknown' });
+  assert.deepEqual(parseCommand('고스티 열어줘?!', favorites), { type: 'open', id: 'app-ghostty' });
+  assert.deepEqual(parseCommand('고스티 열어?!', favorites), { type: 'unknown' });
+  assert.deepEqual(parseCommand('finder 열어줘', [{ id: 'finder', name: 'Finder', bundle: 'com.apple.finder' }]), { type: 'open', id: 'finder' });
+});
+
+test('Suggestions are launchable in the same favorite set and do not suggest ambiguous names', () => {
+  for (const [query, expected] of [['ego lite', 'app-ego'], ['ego', 'app-ego'], ['고스티', 'app-ghostty'], ['크롬', 'app-chrome'], ['Café Board', 'app-cafe']]) {
+    const hints = commandSuggestions(query, false, favorites);
+    assert.ok(hints.length, query);
+    assert.deepEqual(parseCommand(hints[0], favorites), { type: 'open', id: expected }, query);
+  }
+  assert.deepEqual(commandSuggestions('이고 라이트', false, []), []);
+  assert.deepEqual(commandSuggestions('고스티', false, favorites.filter(app => app.id !== 'app-ghostty')), []);
+  const ambiguous = [{ id: 'one', name: 'Studio', bundle: 'a' }, { id: 'two', name: 'Studio', bundle: 'b' }];
+  assert.deepEqual(commandSuggestions('studio', false, ambiguous), []);
+  assert.deepEqual(commandSuggestions('바로가기'), ['빠른 실행 편집']);
+  assert.deepEqual(commandSuggestions(null, false, favorites), []);
+});
+
+test('Recognizes quick-launch customization and explicit memory usage questions', () => {
+  cases(['빠른 실행 편집', '앱 편집', '바로가기 설정', '즐겨찾기 편집', '빠른 실행 설정 열어줘', 'edit favorites', 'customize quick launch'], { type: 'customize' });
+  cases(['램 사용량', '메모리 얼마나 써', '메모리 사용량 알려줘', 'ram usage', 'check memory usage'], { type: 'status' });
+  cases(['빠른 실행 편집하지 마', '앱 편집 그리고 사파리 열어줘', '메모리 얼마나 쓰지 말고 사파리 열어줘', '램 사용량 알려주지 마'], { type: 'unknown' });
+});

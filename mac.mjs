@@ -12,6 +12,44 @@ const APPS = new Map([
 ]);
 const MIN_SAMPLE_MS = 500;
 const MAX_SAMPLE_MS = 10000;
+const MEMORY_CACHE_MS = 1000;
+
+function readVmStat() {
+  return new Promise((resolve, reject) => {
+    execFile('/usr/bin/vm_stat', [], { encoding: 'utf8', timeout: 2000, maxBuffer: 65536 }, (error, stdout) => {
+      if (error) reject(error);
+      else resolve(stdout);
+    });
+  });
+}
+
+function memoryFromVmStat(output, total) {
+  if (typeof output !== 'string') throw new Error('Invalid vm_stat output');
+  const pageSize = Number(output.match(/page size of\s+(\d+)\s+bytes/)?.[1]);
+  if (!Number.isSafeInteger(pageSize) || pageSize <= 0) throw new Error('Invalid vm_stat page size');
+  const counts = new Map();
+  for (const line of output.split(/\r?\n/)) {
+    const match = line.match(/^\s*([^:]+):\s*(\d+)\.?\s*$/);
+    if (!match) continue;
+    const count = Number(match[2]);
+    if (!Number.isSafeInteger(count)) throw new Error('Invalid vm_stat page count');
+    counts.set(match[1].trim(), count);
+  }
+  const get = name => {
+    const value = counts.get(name);
+    if (value === undefined) throw new Error('Missing vm_stat page count');
+    return value;
+  };
+  const anonymous = counts.has('Anonymous pages') ? get('Anonymous pages')
+    : get('Pages active') + get('Pages inactive') + get('Pages speculative') - get('File-backed pages');
+  const purgeable = get('Pages purgeable');
+  // Match App Memory + Wired + Compressed; tag storage is already included in wired/compressor.
+  const used = (anonymous - purgeable + get('Pages wired down') + get('Pages occupied by compressor')) * pageSize;
+  if (!Number.isSafeInteger(anonymous) || anonymous < purgeable || !Number.isSafeInteger(used) || used < 0 || used > total) {
+    throw new Error('Invalid memory sample');
+  }
+  return used;
+}
 
 function cpuSample(cores, at) {
   if (!cores.length) return null;
@@ -25,9 +63,32 @@ function cpuSample(cores, at) {
 }
 
 // Samples are shared between requests; very close requests reuse the last result.
-export function createMacStatus({ readCpus = cpus, readFree = freemem, readTotal = totalmem, readUptime = uptime, now = () => performance.now() } = {}) {
-  let previous = null, cpu = null;
-  return () => {
+export function createMacStatus({ readCpus = cpus, readFree = freemem, readTotal = totalmem, readUptime = uptime, now = () => performance.now(), platform = process.platform, readVm = readVmStat } = {}) {
+  let previous = null, cpu = null, cachedMemory = null, memoryInFlight = null;
+  function memorySample() {
+    const at = now();
+    if (cachedMemory && at >= cachedMemory.at && at - cachedMemory.at < MEMORY_CACHE_MS) return Promise.resolve(cachedMemory.value);
+    if (memoryInFlight) return memoryInFlight;
+    let request;
+    request = Promise.resolve().then(async () => {
+      const total = readTotal();
+      if (!Number.isSafeInteger(total) || total <= 0) throw new Error('Invalid memory sample');
+      let used;
+      if (platform === 'darwin') used = memoryFromVmStat(await readVm(), total);
+      else {
+        const free = readFree();
+        if (!Number.isSafeInteger(free) || free < 0 || free > total) throw new Error('Invalid memory sample');
+        used = total - free;
+      }
+      const value = { memory: Math.round(used / total * 1000) / 10, memoryUsed: used, memoryTotal: total };
+      cachedMemory = { at: now(), value };
+      return value;
+    }).finally(() => { if (memoryInFlight === request) memoryInFlight = null; });
+    memoryInFlight = request;
+    return request;
+  }
+  return async () => {
+    const memory = await memorySample();
     const at = now();
     const elapsed = previous ? at - previous.at : Infinity;
     if (!previous || elapsed >= MIN_SAMPLE_MS || elapsed < 0) {
@@ -40,11 +101,9 @@ export function createMacStatus({ readCpus = cpus, readFree = freemem, readTotal
       }
       previous = current;
     }
-    const total = readTotal(), free = readFree();
-    if (!Number.isFinite(total) || total <= 0 || !Number.isFinite(free) || free < 0 || free > total) throw new Error('Invalid memory sample');
     const seconds = readUptime();
     if (!Number.isFinite(seconds) || seconds < 0) throw new Error('Invalid uptime sample');
-    return { cpu, memory: Math.round((1 - free / total) * 1000) / 10, uptime: seconds };
+    return { cpu, ...memory, uptime: seconds };
   };
 }
 

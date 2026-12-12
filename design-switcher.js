@@ -1,5 +1,10 @@
-const DESIGNS = new Set(['orbit', 'glass', 'prism']);
+const DESIGNS = new Set(['orbit', 'glass', 'dawn', 'pearl']);
 const STORAGE_KEY = 'jarvis-design';
+
+function savedDesign(value) {
+  if (value === 'prism') return 'dawn';
+  return DESIGNS.has(value) ? value : null;
+}
 
 export function setupDesignSwitcher(root) {
   if (!root) return () => {};
@@ -9,12 +14,12 @@ export function setupDesignSwitcher(root) {
 
   function selectedDesign() {
     try {
-      const fromUrl = new URL(view.location.href).searchParams.get('design');
-      if (DESIGNS.has(fromUrl)) return fromUrl;
+      const fromUrl = savedDesign(new URL(view.location.href).searchParams.get('design'));
+      if (fromUrl) return fromUrl;
     } catch {}
     try {
-      const saved = view.localStorage.getItem(STORAGE_KEY);
-      if (DESIGNS.has(saved)) return saved;
+      const saved = savedDesign(view.localStorage.getItem(STORAGE_KEY));
+      if (saved) return saved;
     } catch {}
     return 'orbit';
   }

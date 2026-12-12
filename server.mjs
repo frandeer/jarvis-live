@@ -7,6 +7,7 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { startUsageRefresh } from './usage-refresh.mjs';
 import { serveStatic } from './static-files.mjs';
+import { getCatalog, openCatalogApp, getAppIcon } from './catalog.mjs';
 import { createMacStatus, openMacApp } from './mac.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
@@ -47,13 +48,27 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/account/usage.json') lastUsageViewAt = Date.now();
     if (url.pathname.startsWith('/api/mac/')) {
       if (url.pathname === '/api/mac/status' && req.method === 'GET') {
-        try { json(res, 200, macStatus()); }
+        try { json(res, 200, await macStatus()); }
         catch { json(res, 500, { error: 'Mac 상태를 조회할 수 없습니다.' }); }
+        return;
+      }
+      if (url.pathname === '/api/mac/apps' && req.method === 'GET') {
+        if (req.headers['x-aion-control'] !== '1') { json(res, 403, { error: '대시보드에서만 조회할 수 있습니다.' }); return; }
+        try { json(res, 200, await getCatalog()); }
+        catch { json(res, 503, { error: '설치 앱 목록을 불러오지 못했습니다.' }); }
+        return;
+      }
+      if (url.pathname.startsWith('/api/mac/icon/') && req.method === 'GET') {
+        const image = await getAppIcon(url.pathname.slice('/api/mac/icon/'.length));
+        if (!image) { res.writeHead(404).end(); return; }
+        res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'private, max-age=3600' });
+        res.end(image);
         return;
       }
       if (url.pathname.startsWith('/api/mac/open/') && req.method === 'POST') {
         if (req.headers['x-aion-control'] !== '1' || !req.headers.origin) { json(res, 403, { error: '같은 출처의 제어 요청이 필요합니다.' }); return; }
-        const result = await openMacApp(url.pathname.slice('/api/mac/open/'.length));
+        const id = url.pathname.slice('/api/mac/open/'.length);
+        const result = await (id.startsWith('app-') ? openCatalogApp(id) : openMacApp(id));
         json(res, result.status, result.body);
         return;
       }

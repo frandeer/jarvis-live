@@ -11,7 +11,7 @@ import { createMacStatus, openMacApp } from '../mac.mjs';
 
 const core = (user, idle) => ({ times: { user, nice: 0, sys: 0, idle, irq: 0 } });
 
-test('Mac status calculates recent CPU and memory percentages, warming and expiring samples', () => {
+test('Mac status calculates recent CPU and memory percentages, warming and expiring samples', async () => {
   let time = 0, reads = 0;
   const samples = [
     [core(100, 100), core(100, 100)],
@@ -25,30 +25,31 @@ test('Mac status calculates recent CPU and memory percentages, warming and expir
     readFree: () => 4,
     readTotal: () => 10,
     readUptime: () => 3661.5,
+    platform: 'linux',
   });
-  assert.deepEqual(status(), { cpu: null, memory: 60, uptime: 3661.5 });
+  assert.deepEqual(await status(), { cpu: null, memory: 60, memoryUsed: 6, memoryTotal: 10, uptime: 3661.5 });
   time = 250;
-  assert.equal(status().cpu, null);
+  assert.equal((await status()).cpu, null);
   assert.equal(reads, 1);
   time = 1000;
-  assert.equal(status().cpu, 50);
+  assert.equal((await status()).cpu, 50);
   time = 1100;
-  assert.equal(status().cpu, 50);
+  assert.equal((await status()).cpu, 50);
   assert.equal(reads, 2);
   time = 12000;
-  assert.equal(status().cpu, null);
+  assert.equal((await status()).cpu, null);
   time = 13000;
-  assert.equal(status().cpu, 50);
+  assert.equal((await status()).cpu, 50);
 });
 
-test('CPU samples with changed cores or no elapsed CPU time do not produce invalid percentages', () => {
+test('CPU samples with changed cores or no elapsed CPU time do not produce invalid percentages', async () => {
   let time = 0, reads = 0;
   const samples = [[core(10, 10)], [core(10, 10)], [core(20, 20), core(20, 20)], [core(15, 15), core(15, 15)]];
-  const status = createMacStatus({ now: () => time, readCpus: () => samples[reads++], readFree: () => 5, readTotal: () => 10, readUptime: () => 1 });
-  assert.equal(status().cpu, null);
-  time += 1000; assert.equal(status().cpu, null);
-  time += 1000; assert.equal(status().cpu, null);
-  time += 1000; assert.equal(status().cpu, null);
+  const status = createMacStatus({ now: () => time, readCpus: () => samples[reads++], readFree: () => 5, readTotal: () => 10, readUptime: () => 1, platform: 'linux' });
+  assert.equal((await status()).cpu, null);
+  time += 1000; assert.equal((await status()).cpu, null);
+  time += 1000; assert.equal((await status()).cpu, null);
+  time += 1000; assert.equal((await status()).cpu, null);
 });
 
 test('only the six app IDs invoke open with a fixed bundle ID and no shell', async () => {
@@ -76,7 +77,7 @@ async function testServer(t) {
   const root = await mkdtemp(join(tmpdir(), 'aion-mac-test-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const project = fileURLToPath(new URL('..', import.meta.url));
-  for (const name of ['server.mjs', 'mac.mjs', 'bridge.mjs', 'connection-lease.mjs', 'usage-refresh.mjs', 'static-files.mjs', 'scripts/read-usage.mjs']) {
+  for (const name of ['server.mjs', 'mac.mjs', 'catalog.mjs', 'bridge.mjs', 'connection-lease.mjs', 'usage-refresh.mjs', 'static-files.mjs', 'scripts/read-usage.mjs']) {
     const destination = join(root, name);
     await mkdir(dirname(destination), { recursive: true });
     await copyFile(join(project, name), destination);
@@ -87,7 +88,9 @@ async function testServer(t) {
 import childProcess from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
+const realExecFile = childProcess.execFile;
 childProcess.execFile = (file, args, options, done) => {
+  if (file !== '/usr/bin/open') return realExecFile(file, args, options, done);
   appendFileSync(process.env.MOCK_LAUNCH_LOG, JSON.stringify({ file, args, options }) + '\\n');
   process.nextTick(() => done(args[1] === 'com.apple.Safari' ? new Error('mock failure') : null));
 };
@@ -140,9 +143,11 @@ test('Mac HTTP endpoints enforce local origin and control headers before launchi
   const { request, origin, launches, port } = await testServer(t);
   const status = await request('/api/mac/status');
   assert.equal(status.status, 200);
-  assert.deepEqual(Object.keys(status.body).sort(), ['cpu', 'memory', 'uptime']);
+  assert.deepEqual(Object.keys(status.body).sort(), ['cpu', 'memory', 'memoryTotal', 'memoryUsed', 'uptime']);
   assert.equal(status.body.cpu, null);
   assert.ok(status.body.memory >= 0 && status.body.memory <= 100);
+  assert.ok(status.body.memoryUsed >= 0 && status.body.memoryUsed <= status.body.memoryTotal);
+  assert.equal(status.body.memory, Math.round(status.body.memoryUsed / status.body.memoryTotal * 1000) / 10);
   assert.ok(status.body.uptime >= 0);
   assert.equal(status.headers['cache-control'], 'no-store');
 

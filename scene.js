@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { createSilk, createCrystal } from './sculptures.js';
+import { createPearl } from './pearl.js';
+import { createSilk } from './sculptures.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -279,22 +280,19 @@ export class VoiceScene {
   }
 
   setDesign(design) {
-    const glass = design === 'glass', prism = design === 'prism';
-    this.root.visible = !glass;
-    this.core.visible = !prism;
-    this.network.visible = !prism;
-    this.root.rotation.set(prism ? -1.22 : -.09, prism ? 0 : .11, 0);
-    this.root.position.y = prism ? -1.27 : 0;
-    if (glass && !this.silk) {
+    this.design = design;
+    this.root.visible = design === 'orbit';
+    if (design === 'glass' && !this.silk) {
       this.silk = createSilk(this.coreMaterial.uniforms);
       this.scene.add(this.silk);
     }
-    if (prism && !this.crystal) {
-      this.crystal = createCrystal();
-      this.scene.add(this.crystal);
+    if (design === 'pearl' && !this.pearl) {
+      this.pearl = createPearl(this.coreMaterial.uniforms);
+      this.scene.add(this.pearl);
     }
-    if (this.crystal) this.crystal.visible = prism;
-    if (this.silk) this.silk.visible = glass;
+    if (this.pearl) this.pearl.visible = design === 'pearl';
+    if (this.silk) this.silk.visible = design === 'glass';
+    this.renderer.setClearColor(design === 'pearl' ? 0xffffff : 0x000000, 1);
   }
 
   setQualityTier(value) {
@@ -321,11 +319,18 @@ export class VoiceScene {
     this.core.rotation.z = this.angle * 0.011;
     this.coreMaterial.uniforms.time.value = motion ? time : 0;
     this.coreMaterial.uniforms.energy.value = level;
-    if (this.crystal?.visible) {
-      const pulse = 1 + level * .12;
-      this.crystal.position.y = 1 + Math.sin(this.angle * .72) * .09;
-      this.crystal.rotation.set(.15, .54 + this.angle * .21, 0);
-      this.crystal.scale.set(1.69 * pulse, 1.96 * pulse, 1.69 * pulse);
+    if (this.design === 'dawn') {
+      this.container.style.setProperty('--voice', level.toFixed(3));
+      this.frame++;
+      return;
+    }
+    if (this.pearl?.visible) {
+      this.pearl.rotation.set(.18*Math.sin(this.angle*.44), .28*Math.cos(this.angle*.3), .17*Math.sin(this.angle*.34));
+      this.pearl.position.y = Math.sin(this.angle*.75)*.075;
+      this.pearl.scale.setScalar(.96 + .045*level);
+      this.renderer.render(this.scene, this.camera);
+      this.frame++;
+      return;
     }
     this.gauge.geometry.setDrawRange(0, Math.max(6, Math.floor((0.08 + level * 0.92) * this.gaugeSegments / 6) * 6));
     const vertices = this.bars.geometry.attributes.position;

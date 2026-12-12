@@ -63,11 +63,18 @@ function validPercent(value) {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100;
 }
 
+export function memoryCapacity(sample) {
+  const {memoryUsed, memoryTotal} = sample;
+  if (!Number.isFinite(memoryUsed) || !Number.isFinite(memoryTotal) || memoryUsed < 0 || memoryUsed > memoryTotal || memoryTotal <= 0) return '';
+  return (memoryUsed / 2 ** 30).toFixed(1) + ' / ' + +(memoryTotal / 2 ** 30).toFixed(1) + ' GB';
+}
+
 export function startTelemetry(root, { fetchImpl = globalThis.fetch, setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
   if (!root) return () => {};
   const doc = root.ownerDocument;
   const cpu = root.querySelector('[data-cpu]');
   const memory = root.querySelector('[data-memory]');
+  const capacity = root.querySelector('[data-capacity]');
   const memoryTrack = root.querySelector('[data-memory-track]');
   const uptime = root.querySelector('[data-uptime]');
   const connection = root.querySelector('[data-connection]');
@@ -104,6 +111,7 @@ export function startTelemetry(root, { fetchImpl = globalThis.fetch, setTimer = 
   function clearReadings() {
     text(cpu, '—');
     text(memory, '—');
+    text(capacity, '');
     text(uptime, '—');
     if (memoryTrack) {
       if (memoryTrack.style.getPropertyValue('--load') !== '0%') memoryTrack.style.setProperty('--load', '0%');
@@ -115,8 +123,9 @@ export function startTelemetry(root, { fetchImpl = globalThis.fetch, setTimer = 
   function showSample(sample) {
     const cpuValid = validPercent(sample.cpu);
     text(cpu, cpuValid ? String(Math.round(sample.cpu)) : '—');
-    const memoryValue = String(sample.memory >= 99 ? sample.memory : Math.round(sample.memory));
+    const memoryValue = String(sample.memory);
     text(memory, memoryValue);
+    text(capacity, memoryCapacity(sample));
     text(uptime, formatUptime(sample.uptime));
     if (memoryTrack) {
       const load = `${memoryValue}%`;

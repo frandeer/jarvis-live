@@ -3,6 +3,7 @@ import { extname, resolve, sep } from 'node:path';
 
 const assets = new Set([
   '/index.html', '/mini.html', '/style.css',
+  '/studio.css', '/launcher.js', '/launcher.css', '/assets/dawn.webp', '/pearl.js',
   '/designs.css', '/sculptures.js', '/design-switcher.js',
   '/assistant.css', '/assistant.js', '/telemetry.js', '/horizon.js', '/commands.js',
   '/app.js', '/mini.js', '/audio.js', '/scene.js', '/app-audio.js',
@@ -24,7 +25,7 @@ const assets = new Set([
   '/node_modules/three/examples/jsm/shaders/OutputShader.js',
 ]);
 
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
+const types = { '.webp': 'image/webp', '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
 
 export async function serveStatic(req, res, url, root) {
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }

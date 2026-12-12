@@ -122,9 +122,12 @@ test('all dashboard and mini module imports can be served', async t => {
     maps.push(JSON.parse(match[1]).imports);
   }
   assert.deepEqual(maps[0], maps[1]);
-  for (const path of ['/style.css', '/assistant.css', '/designs.css', '/node_modules/lucide/dist/umd/lucide.js']) {
+  for (const path of ['/style.css', '/assistant.css', '/designs.css', '/launcher.css', '/studio.css', '/node_modules/lucide/dist/umd/lucide.js']) {
     assert.equal((await request(path)).status, 200, path);
   }
+  const dawn = await request('/assets/dawn.webp');
+  assert.equal(dawn.status, 200);
+  assert.equal(dawn.headers['content-type'], 'image/webp');
   const queue = ['/assistant.js', '/app.js', '/mini.js'], visited = new Set();
   while (queue.length) {
     const path = queue.shift();

@@ -104,61 +104,6 @@
 [data-design=glass] .suggestions svg { color:inherit; }
 [data-design=glass] .suggestions button:hover,[data-design=glass] #actions section button:hover { background:#383643; }
 
-/* Prism: a suspended crystal above a shallow elliptical projection bed. */
-#app[data-design=prism] {
-  --ice:#ffbe73; --gold:#ffb767; --line:#abc5df35; --soft:#e1e4eb; --muted:#a5b1c3;
-  background:radial-gradient(ellipse 32% 47% at 50% 33%,#55250f52,transparent),
-    radial-gradient(ellipse 60% 55% at 50% 74%,#0c2840,transparent),#050a12;
-}
-[data-design=prism] .sigil,[data-design=prism] .reticle { display:none; }
-[data-design=prism] h1 .alloy { display:block; }
-[data-design=prism] h1 .wordmark { stroke-width:3.9; color:#e7eaf3; }
-[data-design=prism] header { background:linear-gradient(180deg,#222c38a6,#0c131c); }
-[data-design=prism] header::after { background:linear-gradient(90deg,transparent,#e8a16377,transparent); }
-[data-design=prism] #design-switcher,[data-design=prism] #design-switcher button,[data-design=prism] #quick-connect { border-radius:5px; }
-[data-design=prism] #design-switcher button[aria-pressed=true],[data-design=prism] #quick-connect { border-color:#ffaf515e; background:#ed832522; color:var(--ice); }
-[data-design=prism] .panel {
-  border-radius:3px; border-color:#92c5f53d; background:linear-gradient(145deg,#192939ee,#0b1622ed 78%);
-  box-shadow:inset 0 2px #ffffff06,inset 0 24px 45px #2b567211;
-}
-[data-design=prism] .panel::before { width:54px; left:0; background:#ffb26b; box-shadow:0 0 10px #ff9b49aa; height:2px; }
-[data-design=prism] .panel::after { position:absolute; right:0; bottom:0; content:""; height:9px; width:9px; border-right:2px solid #aeccd966; border-bottom:2px solid #aeccd966; pointer-events:none; }
-[data-design=prism] .panel h2 { padding-bottom:10px; border-bottom:1px solid var(--line); }
-[data-design=prism] :is(.audio-top,.feed-head) h2 { border:0; padding:0; }
-[data-design=prism] .apps button { border-radius:4px; background:linear-gradient(152deg,#233749b5,#101d2a); border-color:#90b8df33; }
-[data-design=prism] .apps button:hover { border-color:#ffc0828c; }
-[data-design=prism] .apps button svg { color:#d6e8ff; }
-[data-design=prism] #task-current { background:linear-gradient(100deg,#f8ac6a17,#c3804e09); border-radius:3px; border-color:#ffbc7836; }
-[data-design=prism] .usage-track i:not(.low),[data-design=prism] [data-memory-track]::after { background:linear-gradient(90deg,#da682a,#ffd197); }
-[data-design=prism] #command-form { border-radius:6px; border-color:#ffbc736b; box-shadow:inset 0 1px #fff1,0 0 22px #0004; background:linear-gradient(#162c40,#0e1b2a); }
-[data-design=prism] #command-form:focus-within { border-color:var(--ice); }
-[data-design=prism] #send { border-radius:4px; background:linear-gradient(#ffda96,#ff9442); box-shadow:0 0 15px #ff945133; }
-[data-design=prism] .suggestions button { border-radius:4px; background:#0f1c2b; }
-[data-design=prism] :is(.suggestions svg,#shortcuts) { color:var(--ice); }
-[data-design=prism] #core-caption { top:86%; height:auto; width:65cqmin; gap:.6cqmin; background:none; }
-[data-design=prism] #scene #core-symbol { display:none; }
-[data-design=prism] #core-word { font-size:clamp(15px,3.7cqmin,32px); -webkit-line-clamp:1; }
-[data-design=prism] #core-eyebrow { color:#ffcd8e; }
-[data-design=prism] #scene > canvas {
-  mask-image:radial-gradient(ellipse 50cqmin 50cqmin at 50% 50%,#000 73%,transparent 100%);
-}
-[data-design=prism] #horizon { opacity:.47; }
-[data-design=prism] .projection {
-  position:absolute; height:63cqmin; top:calc(50% - 47cqmin); width:74cqmin; left:50%; transform:translateX(-50%);
-  background:radial-gradient(ellipse 37% 47% at 50% 34%,#ff972c52,transparent),
-    radial-gradient(ellipse 28% 48% at 50% 78%,#1bcbff5c,transparent 72%),
-    linear-gradient(to right,transparent 49.85%,#ffbe6b88 50%,transparent 50.15%);
-}
-[data-design=prism] .projection::before {
-  content:""; inset:6% 0 auto; position:absolute; height:2px;
-  background:linear-gradient(90deg,transparent,#ff94326e 42%,#fff9c3 50%,#ff94326e 58%,transparent);
-  filter:drop-shadow(0 0 6px #ffac40);
-}
-[data-design=prism] .projection::after {
-  content:""; position:absolute; inset:54% 18% -4%; background:repeating-linear-gradient(90deg,transparent 0 5px,#72dfff30 5px 6px,transparent 6px 10px);
-  mask:linear-gradient(transparent,#000); clip-path:polygon(0 0,100% 0,69% 100%,31% 100%);
-}
-
 @media(min-width:1021px) {
   /* Glass has a slim app dock and a horizontal status strip. */
   #app[data-design=glass]:not(.focus) .workspace {

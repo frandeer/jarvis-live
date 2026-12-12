@@ -8,9 +8,72 @@ const APPS = new Map([
   ['music', 'music'], ['뮤직', 'music'], ['음악', 'music'],
 ]);
 
+// Aliases are attached only to a favorite with the corresponding bundle ID.
+const FAVORITE_ALIASES = new Map([
+  ['com.citrolabs.ego.lite', ['ego lite', 'egolite', '이고 라이트', '에고 라이트']],
+  ['com.mitchellh.ghostty', ['ghostty', '고스티', '고스티 터미널']],
+  ['com.openai.codex', ['codex', '코덱스']],
+  ['com.google.chrome', ['google chrome', 'chrome', '구글 크롬', '크롬']],
+  ['com.anthropic.claudefordesktop', ['claude', '클로드']],
+  ['com.google.geminimacos', ['gemini', '제미나이']],
+  ['com.kakao.kakaotalkmac', ['kakaotalk', '카카오톡']],
+  ['notion.id', ['notion', '노션']],
+  ['md.obsidian', ['obsidian', '옵시디언']],
+]);
+
+function normalizeName(value) {
+  return value.normalize('NFKC').toLowerCase().replace(/\s+/gu, ' ').trim();
+}
+
+function safeAppName(name) {
+  // Installed app names are data, not grammar. Refuse sentence-shaped names
+  // so a conjunction or a second command can never become a launch target.
+  return name.length > 0 && name.length <= 500
+    && !/[\u0000-\u001f\u007f?!。！？,;:]/u.test(name)
+    && !/(?:^|\s)(?:and|or|then|also|but|after|before|unless|while|when|because|if|until|instead|without|not|never|그리고|또는|혹은|및|아니고|말고|대신)(?:\s|$)/u.test(name)
+    && !/[가-힣](?:이랑|랑|하고|와|과)\s+\S/u.test(name)
+    && !/(?:^|\s)(?:열어|실행해|실행시켜|켜|취소)(?:줘|주세요|라)?(?:\s|$)/u.test(name);
+}
+
+function appIndex(apps) {
+  const index = new Map();
+  const add = (name, id) => {
+    if (!safeAppName(name)) return;
+    if (!index.has(name)) index.set(name, new Set());
+    index.get(name).add(id);
+  };
+  for (const [name, id] of APPS) add(name, id);
+  if (!Array.isArray(apps)) return index;
+  for (const app of apps) {
+    if (!app || typeof app !== 'object' || typeof app.id !== 'string' || !app.id || app.id !== app.id.trim()
+      || typeof app.name !== 'string' || app.name.length > 500 || typeof app.bundle !== 'string') continue;
+    const name = normalizeName(app.name);
+    if (!safeAppName(name)) continue;
+    add(name, app.id);
+    const aliases = FAVORITE_ALIASES.get(normalizeName(app.bundle));
+    if (aliases?.includes(name)) for (const alias of aliases) add(alias, app.id);
+  }
+  return index;
+}
+
+function appTarget(index, target, english) {
+  const names = new Set([target.trim()]);
+  // An app's actual name may itself end in "앱" or start with "the". Check
+  // both the literal and grammatical readings, and reject if they disagree.
+  for (const name of names) {
+    const variants = english
+      ? [name.replace(/^the\s+/u, ''), name.replace(/\s+(?:app|application|please)$/u, '')]
+      : [name.replace(/(?:을|를)$/u, '').trim(), name.replace(/\s*앱$/u, '').trim()];
+    for (const variant of variants) if (variant && variant !== name) names.add(variant);
+  }
+  const ids = new Set();
+  for (const name of names) for (const id of index.get(name) || []) ids.add(id);
+  return ids.size === 1 ? ids.values().next().value : null;
+}
+
 const KO_OPEN = '(?:열기|열어(?:\\s*(?:줘|주세요|주라|줄래|줄래요|주실래요))?|실행(?:하기|해(?:\\s*(?:줘|주세요|주라|줄래|줄래요))?|시켜(?:\\s*(?:줘|주세요|줄래|줄래요))?)|켜기|켜(?:\\s*(?:줘|주세요|주라|줄래|줄래요))?)';
-const KO_OPEN_RE = new RegExp(`^(.+?)(?:\\s*앱)?(?:\\s*(?:을|를))?\\s*${KO_OPEN}$`, 'u');
-const EN_OPEN_RE = /^(?:(?:please|can you|could you|would you|will you)\s+)?(?:open|launch|start)\s+(?:the\s+)?(.+?)(?:\s+(?:app|application))?(?:\s+please)?$/u;
+const KO_OPEN_RE = new RegExp(`^(.+?)\\s*${KO_OPEN}$`, 'u');
+const EN_OPEN_RE = /^(?:(?:please|can you|could you|would you|will you)\s+)?(?:open|launch|start)\s+(.+)$/u;
 
 const NATIVE_NUMBERS = new Map([
   ['한', 1], ['하나', 1], ['두', 2], ['둘', 2], ['세', 3], ['셋', 3], ['네', 4], ['넷', 4],
@@ -137,6 +200,10 @@ const HELP_PATTERNS = [
 ];
 
 const DIRECT_INTENTS = [
+  ['customize', [
+    /^(?:빠른\s*실행|앱(?:\s*목록)?|바로가기|즐겨찾기)(?:을|를|의)?\s*(?:편집|수정|설정)(?:\s*(?:열어|보여|해)(?:\s*(?:줘|주세요|줄래|줄래요))?)?$/u,
+    /^(?:(?:edit|customize|configure) (?:the )?(?:quick launch|favorites|shortcuts|apps)|(?:quick launch|favorites|shortcut) settings)$/u,
+  ]],
   ['date', [
     /^(?:오늘(?:은|이|의)?\s*)?(?:날짜(?:가|는|를)?(?:\s*(?:뭐야|뭐예요|알려\s*(?:줘|주세요|줄래|줄래요)|보여\s*(?:줘|주세요)))?|(?:며칠|몇\s*월\s*몇\s*일|무슨\s*요일|요일)(?:이야|이에요|인가요|이지|이니|입니까)?)$/u,
     /^(?:date|today(?:'s)? date|what(?:'s| is) (?:the |today(?:'s)? )?date(?: today)?|what day is it(?: today)?|what day of the week is it(?: today)?)$/u,
@@ -165,9 +232,9 @@ const DIRECT_INTENTS = [
 ];
 
 /** Interpret a single text command without invoking any device or browser API. */
-export function parseCommand(text) {
+export function parseCommand(text, apps = []) {
   if (typeof text !== 'string' || text.length > 500) return { type: 'unknown' };
-  const normalized = text.normalize('NFKC').toLowerCase().replace(/\s+/gu, ' ').trim();
+  const normalized = normalizeName(text);
   if (normalized === '?') return { type: 'help' };
   const question = /[?？][.!?。！？]*$/u.test(normalized);
   const command = normalized
@@ -175,16 +242,19 @@ export function parseCommand(text) {
     .replace(/^(?:(?:hey|hi|헤이)\s+)?(?:자비스(?:야|아)?|아이온(?:아|야)?|jarvis|aion)(?:\s*[,，]\s*|\s+)/u, '');
   if (!command) return { type: 'unknown' };
 
-  const open = command.match(KO_OPEN_RE) || command.match(EN_OPEN_RE);
+  const koreanOpen = command.match(KO_OPEN_RE);
+  const open = koreanOpen || command.match(EN_OPEN_RE);
   if (open) {
-    const id = APPS.get(open[1].trim());
+    const id = appTarget(appIndex(apps), open[1], !koreanOpen);
     // Bare Korean verb forms followed by a question mark can ask whether an app is open.
     if (id && !(question && /(?:열어|켜|실행해|실행시켜)$/u.test(command))) return { type: 'open', id };
   }
 
   if (/^(?:(?:현재|지금|맥|컴퓨터|시스템)\s*)?상태(?:가|는|를)?(?:\s*(?:좀\s*)?(?:알려\s*(?:줘|주세요|줄래|줄래요)|보여\s*(?:줘|주세요)|확인(?:해(?:\s*(?:줘|주세요))?)?|어때|어때요|어떤가요))?$/u.test(command)
     || /^(?:(?:show(?: me)?|check)\s+)?(?:(?:my|the|mac|system|computer)\s+)*(?:status|system status)$/u.test(command)
-    || /^(?:what(?:'s| is)|how is) (?:my |the )?(?:mac |system |computer )?status$/u.test(command)) return { type: 'status' };
+    || /^(?:what(?:'s| is)|how is) (?:my |the )?(?:mac |system |computer )?status$/u.test(command)
+    || /^(?:(?:맥|시스템|현재)\s*)?(?:램|메모리|ram)(?:을|를|의)?\s*(?:사용(?:량|률)(?:이|은|을|를)?(?:\s*(?:알려\s*(?:줘|주세요|줄래|줄래요)|보여\s*(?:줘|주세요)|얼마(?:야|예요)|어때))?|얼마나\s*(?:써|써요|쓰고\s*있어|쓰고\s*있어요|사용해|사용해요))$/u.test(command)
+    || /^(?:(?:show(?: me)?|check) (?:the )?)?(?:ram|memory) usage$/u.test(command)) return { type: 'status' };
   if (/^(?:(?:지금|현재)\s*)?(?:시간(?:이|을|은)?\s*)?몇\s*시(?:야|예요|인가요|니|지|인지\s*알려\s*(?:줘|주세요))?$/u.test(command)
     || /^(?:(?:지금|현재)\s*)?시간(?:이|을|은)?(?:\s*(?:좀\s*)?(?:뭐야|뭐예요|알려\s*(?:줘|주세요|줄래|줄래요)|보여\s*(?:줘|주세요)))?$/u.test(command)
     || /^(?:time|current time|what time is it(?: now)?|what(?:'s| is) the time(?: now)?|tell me (?:the time|what time it is))$/u.test(command)) return { type: 'time' };
@@ -217,17 +287,36 @@ export function parseCommand(text) {
 }
 
 // Suggestions are displayed only. A user must submit a full command or choose one.
-export function commandSuggestions(value, timerActive = false) {
-  const text = value.normalize('NFKC').toLowerCase().replace(/\s+/gu, '');
+export function commandSuggestions(value, timerActive = false, apps = []) {
+  if (typeof value !== 'string' || value.length > 500) return [];
+  const normalized = normalizeName(value);
+  const text = normalized.replace(/\s+/gu, '');
   if (!text) return timerActive ? ['타이머 남은 시간','타이머 취소'] : [];
+
+  const index = appIndex(apps), exact = appTarget(index, normalized, false);
+  if (exact) {
+    const hint = normalized + ' 열어줘';
+    if (parseCommand(hint, apps).id === exact) {
+      return /^(?:코덱스|codex)$/u.test(text) ? [hint, '코덱스 사용량'] : [hint];
+    }
+  }
   if (/타이머|timer|남은시간|남았|취소|분|초/.test(text)) {
     if (timerActive) return ['타이머 남은 시간','타이머 취소'];
     const length = text.match(/^(\d{1,5}(?:시간|분|초))$/u)?.[1];
     if (length && parseCommand(length + ' 타이머').type === 'timer') return [length + ' 타이머'];
     return ['5분 타이머','25분 타이머'];
   }
-  const app = APPS.get(text);
-  if (app) return [text + ' 열어줘'];
+  const appHints = [], seen = new Set();
+  for (const [name, ids] of index) {
+    if (!name.replace(/\s+/gu, '').startsWith(text) || ids.size !== 1) continue;
+    const id = ids.values().next().value, hint = name + ' 열어줘';
+    if (seen.has(id) || parseCommand(hint, apps).id !== id) continue;
+    seen.add(id);
+    appHints.push(hint);
+    if (appHints.length === 4) break;
+  }
+  if (appHints.length) return appHints;
+  if (/빠른실행|바로가기|앱편집|즐겨찾기/u.test(text)) return ['빠른 실행 편집'];
   if (/코덱스|codex|사용량|한도/.test(text)) return ['코덱스 사용량'];
   if (/집중|모드|화면|focus/.test(text)) return ['집중 모드','기본 화면'];
   if (/작업|기록|history/.test(text)) return ['작업 기록'];

@@ -9,6 +9,8 @@
   <link rel="stylesheet" href="/style.css" />
   <link rel="stylesheet" href="/assistant.css" />
   <link rel="stylesheet" href="/designs.css" />
+  <link rel="stylesheet" href="/launcher.css" />
+  <link rel="stylesheet" href="/studio.css" />
   <script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
 </head>
 <body>
@@ -30,19 +32,16 @@
               <path d="M2 24h44" stroke-opacity=".6"/>
             </g>
           </svg>
-          <svg class="alloy" viewBox="0 0 52 48" fill="none" aria-hidden="true">
-            <defs>
-              <linearGradient id="nickel" x2=".72" y2="1"><stop stop-color="white"/><stop offset=".4" stop-color="#aeb6c5"/><stop offset=".5" stop-color="#f9fdff"/><stop offset="1" stop-color="#647489"/></linearGradient>
-              <linearGradient id="edges" x2="1" y2="0"><stop stop-color="#6e7e92"/><stop offset=".42" stop-color="#edf3ff"/><stop offset="1" stop-color="#5b6577"/></linearGradient>
-            </defs>
-            <path d="M1 16 26 2l25 14-7 4-18-10L8 20Z" fill="url(#nickel)"/>
-            <path d="m1 16 7 4 18-10 18 10 7-4v3l-7 4-18-10L8 23l-7-4Z" fill="#435064"/>
-            <path d="m1 22 7 4v3l14 8v8L1 33Z" fill="url(#nickel)"/>
-            <path d="m51 22-7 4v3l-14 8v8l21-12Z" fill="url(#edges)"/>
-            <path d="m26 16 12 7-12 7-12-7Z" fill="#ffb95e"/>
-            <path d="m14 23 12 7v4l-12-7Z" fill="#ef6525"/>
-            <path d="m38 23-12 7v4l12-7Z" fill="#a8401a"/>
+          <svg class="sunrise" viewBox="0 0 50 40" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round">
+            <path d="M3 25h44M8 29h34m-28 4h22m-16 4h10" stroke-width="1.6"/>
+            <path d="M7 21a18.3 18.3 0 0 1 36 0Z" fill="currentColor" stroke="none"/>
           </svg>
+          <svg class="nacre" viewBox="0 0 48 48" aria-hidden="true">
+            <defs><linearGradient id="petal" x1="0" x2=".7" y2="1"><stop stop-color="#8678f2"/><stop offset="1" stop-color="#24285e"/></linearGradient>
+            <path id="wing" d="M24 24C1 22 11-4 23 3c7 4-2 12 1 21" fill="url(#petal)"/></defs>
+            <use href="#wing"/><use href="#wing" transform="rotate(72 24 24)"/><use href="#wing" transform="rotate(144 24 24)"/><use href="#wing" transform="rotate(216 24 24)"/><use href="#wing" transform="rotate(288 24 24)"/>
+          </svg>
+          <span class="studio-name" aria-hidden="true">Jarvis</span>
           <span class="type-only" aria-hidden="true">JARVIS</span>
           <svg class="wordmark" viewBox="0 0 172 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linejoin="round">
             <path d="M1 15v1c0 4.3 2.65 6 7 6h5c4.6 0 7-2.2 7-6.5V2"/>
@@ -57,7 +56,8 @@
       <div id="design-switcher" role="group" aria-label="디자인 선택">
         <button type="button" data-view="orbit" title="투명 HUD" aria-pressed="true"><small>01</small>Orbit</button>
         <button type="button" data-view="glass" title="블랙 글라스" aria-pressed="false"><small>02</small>Glass</button>
-        <button type="button" data-view="prism" title="메탈 홀로그램" aria-pressed="false"><small>03</small>Prism</button>
+        <button type="button" data-view="dawn" title="지구의 새벽" aria-pressed="false"><small>03</small>Dawn</button>
+        <button type="button" data-view="pearl" title="오팔 글라스" aria-pressed="false"><small>04</small>Pearl</button>
       </div>
       <div class="header-actions">
         <div id="dashboard-clock"><span id="clock-date"></span><time id="clock-time"></time></div>
@@ -70,8 +70,8 @@
     <dialog id="history-dialog" aria-label="작업 기록 전체"></dialog>
     <div class="workspace">
       <section class="center" aria-label="자비스">
-        <div id="scene" role="group" aria-label="오디오에 반응하는 입체 코어">
-          <div class="projection" aria-hidden="true"></div>
+        <div id="scene" role="group" aria-label="오디오에 반응하는 자비스 화면">
+          <div class="solar-clock"><span id="solar-date"></span><time id="solar-time"></time><span id="solar-seconds"></span></div>
           <div class="reticle" aria-hidden="true">
             <svg viewBox="0 0 600 600">
               <g fill="none" stroke="currentColor">
@@ -127,15 +127,18 @@
               <circle data-cpu-dot r="3" fill="#affaff"/>
             </svg>
           </div>
-          <div class="memory" title="전체 물리 메모리에서 여유 메모리를 제외한 비율">
-            <div class="reading"><span>메모리</span><strong><span data-memory>—</span><small>%</small></strong></div>
+          <div class="memory" title="앱 메모리, 유선 메모리, 압축 메모리를 합산한 추정치">
+            <div class="reading"><span class="memory-label">메모리<small data-capacity></small></span><strong><span data-memory>—</span><small>%</small></strong></div>
             <div data-memory-track role="meter" aria-label="메모리 사용률" aria-valuemin="0" aria-valuemax="100"></div>
           </div>
           <div class="uptime"><span>가동 시간</span><strong data-uptime>—</strong></div>
         </section>
-        <section class="panel launcher">
-          <h2><i data-lucide="blocks"></i>빠른 실행</h2>
-          <div class="apps">
+        <section class="panel launcher" aria-label="빠른 실행">
+          <div class="launcher-head">
+            <h2><i data-lucide="blocks"></i>빠른 실행</h2>
+            <button id="edit-apps" title="빠른 실행 편집" aria-label="빠른 실행 편집"><i data-lucide="pencil"></i><span>편집</span></button>
+          </div>
+          <div class="apps" aria-busy="true">
             <button data-open="finder"><i data-lucide="folder-closed"></i>Finder</button>
             <button data-open="safari"><i data-lucide="compass"></i>Safari</button>
             <button data-open="notes"><i data-lucide="notebook-pen"></i>메모</button>
@@ -173,6 +176,16 @@
         </section>
       </aside>
     </div>
+    <dialog id="app-editor" aria-labelledby="editor-title">
+      <div class="panel-heading"><h2 id="editor-title">빠른 실행 편집</h2><button id="editor-close" aria-label="편집 닫기"><i data-lucide="x"></i></button></div>
+      <p class="editor-info">앱을 최대 6개까지 선택하세요. 화살표로 순서를 바꿀 수 있습니다.</p>
+      <div class="editor-body">
+        <section><h3>선택한 앱 <span id="app-total"></span></h3><ol id="chosen-apps"></ol></section>
+        <section><h3>이 Mac의 앱</h3><input type="search" id="app-search" placeholder="앱 검색" aria-label="앱 검색" autocomplete="off"/><div id="app-results"></div></section>
+      </div>
+      <p id="editor-note" role="status"></p>
+      <div class="editor-actions"><button id="recommended">사용 기록 추천</button><button id="save-apps">저장</button></div>
+    </dialog>
     <div id="error" role="alert" hidden></div>
     <dialog id="settings" aria-labelledby="settings-title">
       <div class="panel-heading"><h2 id="settings-title">설정</h2><button id="settings-close" aria-label="설정 닫기" title="설정 닫기"><i data-lucide="x"></i></button></div>

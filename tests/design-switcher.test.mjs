@@ -14,7 +14,7 @@ class Button extends EventTarget {
 }
 
 function fixture({ url = 'http://localhost:3000/', saved, denyStorage = false, denyHistory = false } = {}) {
-  const buttons = Object.fromEntries(['orbit', 'glass', 'prism', 'invalid'].map(design => [design, new Button(design)]));
+  const buttons = Object.fromEntries(['orbit', 'glass', 'dawn', 'pearl', 'invalid'].map(design => [design, new Button(design)]));
   const storage = new Map(saved === undefined ? [] : [['jarvis-design', saved]]);
   const writes = [], replacements = [], events = [];
   const view = new EventTarget();
@@ -43,25 +43,25 @@ function fixture({ url = 'http://localhost:3000/', saved, denyStorage = false, d
   return { view, root, buttons, storage, writes, replacements, events, pressed };
 }
 
-const pressed = selected => Object.fromEntries(['orbit', 'glass', 'prism', 'invalid'].map(design => [design, String(design === selected)]));
+const pressed = selected => Object.fromEntries(['orbit', 'glass', 'dawn', 'pearl', 'invalid'].map(design => [design, String(design === selected)]));
 
 test('valid URL design takes precedence and initial state is announced if changed', () => {
-  const f = fixture({ url: 'http://localhost:3000/?design=glass#section', saved: 'prism' });
+  const f = fixture({ url: 'http://localhost:3000/?design=glass#section', saved: 'pearl' });
   const cleanup = setupDesignSwitcher(f.root);
   assert.equal(f.root.dataset.design, 'glass');
   assert.deepEqual(f.pressed(), pressed('glass'));
   assert.deepEqual(f.events, [{ detail: { design: 'glass' }, bubbles: true }]);
-  assert.equal(f.storage.get('jarvis-design'), 'prism');
+  assert.equal(f.storage.get('jarvis-design'), 'pearl');
   assert.deepEqual(f.writes, []);
   assert.deepEqual(f.replacements, []);
   cleanup();
 });
 
 test('invalid or absent URL values fall back to saved value and then orbit', () => {
-  const saved = fixture({ url: 'http://localhost:3000/?design=unknown', saved: 'prism' });
+  const saved = fixture({ url: 'http://localhost:3000/?design=unknown', saved: 'pearl' });
   const cleanSaved = setupDesignSwitcher(saved.root);
-  assert.equal(saved.root.dataset.design, 'prism');
-  assert.deepEqual(saved.pressed(), pressed('prism'));
+  assert.equal(saved.root.dataset.design, 'pearl');
+  assert.deepEqual(saved.pressed(), pressed('pearl'));
   cleanSaved();
 
   const fallback = fixture({ saved: 'unknown' });
@@ -72,25 +72,71 @@ test('invalid or absent URL values fall back to saved value and then orbit', () 
   cleanFallback();
 });
 
+test('dawn and pearl are each selectable directly from URL and from buttons', () => {
+  for (const design of ['dawn', 'pearl']) {
+    const f = fixture({ url: `http://localhost:3000/?design=${design}`, saved: 'glass' });
+    const cleanup = setupDesignSwitcher(f.root);
+    assert.equal(f.root.dataset.design, design);
+    assert.deepEqual(f.pressed(), pressed(design));
+    f.buttons.orbit.click();
+    f.buttons[design].click();
+    assert.equal(f.root.dataset.design, design);
+    assert.equal(f.storage.get('jarvis-design'), design);
+    assert.equal(new URL(f.view.location.href).searchParams.get('design'), design);
+    assert.equal(f.events.at(-1).detail.design, design);
+    cleanup();
+  }
+});
+
+test('legacy prism URL maps to dawn and takes precedence over saved design', () => {
+  const f = fixture({ url: 'http://localhost:3000/?design=prism&other=kept#section', saved: 'pearl' });
+  const cleanup = setupDesignSwitcher(f.root);
+  assert.equal(f.root.dataset.design, 'dawn');
+  assert.deepEqual(f.pressed(), pressed('dawn'));
+  assert.deepEqual(f.events, [{ detail: { design: 'dawn' }, bubbles: true }]);
+  assert.deepEqual(f.writes, []);
+  assert.deepEqual(f.replacements, []);
+  f.buttons.dawn.click();
+  const url = new URL(f.view.location.href);
+  assert.equal(url.searchParams.get('design'), 'dawn');
+  assert.equal(url.searchParams.get('other'), 'kept');
+  assert.equal(url.hash, '#section');
+  assert.equal(f.storage.get('jarvis-design'), 'dawn');
+  assert.equal(f.events.length, 1);
+  cleanup();
+});
+
+test('legacy saved prism maps to dawn when no valid URL design is supplied', () => {
+  for (const url of ['http://localhost:3000/', 'http://localhost:3000/?design=unknown']) {
+    const f = fixture({ url, saved: 'prism' });
+    const cleanup = setupDesignSwitcher(f.root);
+    assert.equal(f.root.dataset.design, 'dawn');
+    assert.deepEqual(f.pressed(), pressed('dawn'));
+    assert.equal(f.events[0].detail.design, 'dawn');
+    assert.deepEqual(f.writes, []);
+    cleanup();
+  }
+});
+
 test('activation saves the design and preserves query, hash, and history state', () => {
   const f = fixture({ url: 'http://localhost:3000/dashboard?mode=work&tag=a&tag=b#scene' });
   const cleanup = setupDesignSwitcher(f.root);
-  f.buttons.prism.click();
-  assert.equal(f.root.dataset.design, 'prism');
-  assert.deepEqual(f.pressed(), pressed('prism'));
-  assert.deepEqual(f.writes, [['jarvis-design', 'prism']]);
+  f.buttons.dawn.click();
+  assert.equal(f.root.dataset.design, 'dawn');
+  assert.deepEqual(f.pressed(), pressed('dawn'));
+  assert.deepEqual(f.writes, [['jarvis-design', 'dawn']]);
   const next = new URL(f.view.location.href);
   assert.equal(next.pathname, '/dashboard');
-  assert.equal(next.searchParams.get('design'), 'prism');
+  assert.equal(next.searchParams.get('design'), 'dawn');
   assert.equal(next.searchParams.get('mode'), 'work');
   assert.deepEqual(next.searchParams.getAll('tag'), ['a', 'b']);
   assert.equal(next.hash, '#scene');
   assert.equal(f.replacements[0].state, f.view.history.state);
-  assert.deepEqual(f.events, [{ detail: { design: 'prism' }, bubbles: true }]);
-  f.buttons.prism.click();
+  assert.deepEqual(f.events, [{ detail: { design: 'dawn' }, bubbles: true }]);
+  f.buttons.dawn.click();
   assert.equal(f.events.length, 1);
   f.buttons.invalid.click();
-  assert.equal(f.root.dataset.design, 'prism');
+  assert.equal(f.root.dataset.design, 'dawn');
   assert.equal(f.events.length, 1);
   cleanup();
 });
@@ -106,27 +152,27 @@ test('storage and history failures do not block selecting a design', () => {
 
   const historyDenied = fixture({ denyHistory: true });
   const cleanHistory = setupDesignSwitcher(historyDenied.root);
-  historyDenied.buttons.prism.click();
-  assert.equal(historyDenied.root.dataset.design, 'prism');
-  assert.equal(historyDenied.storage.get('jarvis-design'), 'prism');
-  assert.equal(historyDenied.events.at(-1).detail.design, 'prism');
+  historyDenied.buttons.pearl.click();
+  assert.equal(historyDenied.root.dataset.design, 'pearl');
+  assert.equal(historyDenied.storage.get('jarvis-design'), 'pearl');
+  assert.equal(historyDenied.events.at(-1).detail.design, 'pearl');
   cleanHistory();
 });
 
 test('history navigation updates selection; cleanup removes all listeners', () => {
   const f = fixture({ saved: 'glass' });
   const cleanup = setupDesignSwitcher(f.root);
-  f.view.location.href = 'http://localhost:3000/?design=prism#history';
+  f.view.location.href = 'http://localhost:3000/?design=pearl#history';
   f.view.dispatchEvent(new Event('popstate'));
-  assert.equal(f.root.dataset.design, 'prism');
-  assert.deepEqual(f.pressed(), pressed('prism'));
-  assert.equal(f.events.at(-1).detail.design, 'prism');
+  assert.equal(f.root.dataset.design, 'pearl');
+  assert.deepEqual(f.pressed(), pressed('pearl'));
+  assert.equal(f.events.at(-1).detail.design, 'pearl');
   assert.deepEqual(f.writes, []);
   cleanup();
   f.buttons.orbit.click();
   f.view.location.href = 'http://localhost:3000/?design=orbit';
   f.view.dispatchEvent(new Event('popstate'));
-  assert.equal(f.root.dataset.design, 'prism');
+  assert.equal(f.root.dataset.design, 'pearl');
   assert.equal(f.events.length, 2);
 });
 

@@ -1,0 +1,68 @@
+.launcher-head { display:flex; align-items:center; justify-content:space-between; }
+#edit-apps { font-size:12px; padding:4px 7px; margin:-6px -6px -6px 0; gap:6px; min-height:33px; color:var(--soft); }
+#edit-apps svg { width:14px; height:14px; }
+.app-tile { display:grid; flex:none; place-items:center; font-size:14px; color:var(--soft); font-weight:600; width:32px; height:32px; }
+.app-tile img { width:100%; height:100%; object-fit:contain; }
+.app-label { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; min-width:0; max-width:100%; }
+.apps button[data-open] { min-width:0; padding:4px; gap:3px; font-size:12px; }
+.apps .app-tile { width:clamp(28px,4.25svh,46px); height:clamp(28px,4.25svh,46px); }
+.reading .memory-label small { display:block; font-size:11px; font-weight:400; color:var(--muted); margin:4px 0 0; font-variant-numeric:tabular-nums; }
+#app-editor {
+  width:min(720px,95vw); max-height:92svh; padding:24px; border:1px solid #759bb75c;
+  color:#edf8ff; background:#0c1929; border-radius:20px; box-shadow:0 30px 140px #0106108a;
+}
+#app-editor::backdrop { background:#01071995; backdrop-filter:blur(14px); }
+#app-editor h2 { font-size:19px; }
+#app-editor h3 { font-weight:550; font-size:14px; margin:0 0 14px; }
+#app-total { padding-left:6px; color:var(--ice); }
+.editor-info,#editor-note { font-size:13px; line-height:1.65; color:var(--muted); word-break:keep-all; }
+.editor-body { display:grid; grid-template-columns:1.1fr 1fr; gap:24px; margin:22px 0 12px; }
+.editor-body section { min-width:0; }
+#chosen-apps { padding:0; min-height:285px; }
+#chosen-apps li { display:flex; align-items:center; gap:3px; height:47px; border-bottom:1px solid var(--line); font-size:13px; }
+#chosen-apps .app-label { flex:1; margin-left:4px; }
+#chosen-apps button { min-width:30px; min-height:34px; padding:4px; font-size:17px; }
+#chosen-apps button:disabled { opacity:.18; }
+#app-search { display:block; width:100%; padding:10px 12px; font-size:14px; color:inherit; background:#789ec619; border:1px solid var(--line); border-radius:9px; }
+#app-search::placeholder { color:var(--muted); }
+#app-results { overflow-y:auto; overscroll-behavior:contain; height:240px; margin-top:8px; font-size:13px; color:var(--muted); }
+.match { display:flex; justify-content:space-between; width:100%; font-size:13px; color:inherit; text-align:left; }
+.match:not(:disabled) { color:var(--soft); }
+.match span+span { flex:none; font-size:11px; }
+.match:not(:disabled) span+span { color:var(--ice); font-size:17px; }
+.editor-actions { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:16px; font-size:14px; }
+#recommended { border-color:var(--line); padding-inline:12px; }
+#save-apps { background:var(--ice); color:#041425; font-weight:600; padding-inline:25px; }
+@media(min-width:1021px) {
+  [data-design=glass] .launcher-head { justify-content:center; }
+  [data-design=glass] #edit-apps { margin:0; }
+  [data-design=glass] .launcher { gap:6px; }
+  [data-design=glass] .apps button[data-open] { font-size:11px; }
+  [data-design=glass] .memory-label small { white-space:nowrap; font-size:10px; }
+}
+@media(max-height:740px) and (min-width:1021px) {
+  .apps .app-tile { width:26px; height:26px; }
+  [data-design=glass] .apps button[data-open] { height:53px; }
+}
+@media(max-width:650px) {
+  #app-editor { padding:16px; }
+  .editor-body { grid-template-columns:1fr; gap:12px; margin:12px 0; }
+  #chosen-apps { min-height:0; }
+  #chosen-apps li { height:37px; }
+  #app-editor h3 { margin-bottom:6px; }
+  #app-results { height:150px; }
+  #app-search { font-size:16px; }
+}
+.match[aria-pressed] span+span { font-size:12px; }
+.match[aria-pressed=true], #chosen-apps .replace { border-color:var(--line); background:#789ec61a; color:var(--ice); }
+#chosen-apps .replace { padding-inline:12px; font-size:13px; }
+#chosen-apps .replace:hover { background:#789ec636; }
+#app-editor :is(.match,.replace):focus-visible { outline-offset:-2px; }
+@media(min-width:1021px) and (max-width:1220px) {
+  .apps button[data-open] { font-size:11px; padding-inline:1px; }
+}
+.apps[aria-busy=true] button { visibility:hidden; }
+#recommended[aria-pressed=true]::before { content:"✓"; }
+#actions section button[data-command] { max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+.suggestions button[data-hint] { display:block; text-overflow:ellipsis; overflow:hidden; }
+.response { overflow-wrap:anywhere; }

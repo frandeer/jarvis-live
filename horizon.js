@@ -4,6 +4,10 @@ export function drawHorizon(canvas, app) {
   if (!context) return;
   const scene = app.querySelector('#scene');
   function paint() {
+    if (app.dataset.design !== 'orbit') {
+      if (canvas.width) canvas.width = canvas.height = 0;
+      return;
+    }
     const bounds = app.getBoundingClientRect();
     const { width, height } = bounds;
     const core = scene.getBoundingClientRect();
@@ -79,6 +83,7 @@ export function drawHorizon(canvas, app) {
     }
     context.globalAlpha = 1;
   }
+  app.addEventListener('designchange', paint);
   const observer = new ResizeObserver(paint);
   observer.observe(app);
   observer.observe(scene);

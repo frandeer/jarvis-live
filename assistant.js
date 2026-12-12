@@ -1,5 +1,6 @@
 import { setupDesignSwitcher } from './design-switcher.js';
-import { startTelemetry } from './telemetry.js';
+import { setupLauncher } from './launcher.js';
+import { memoryCapacity, startTelemetry } from './telemetry.js';
 import { drawHorizon } from './horizon.js';
 import { parseCommand, commandSuggestions } from './commands.js';
 
@@ -17,6 +18,8 @@ function localVoice() {
 let deadline = 0;
 let interval;
 let busy = false;
+let favorites = [];
+const parse = text => parseCommand(text, favorites);
 
 function reply(message) {
   $('reply').textContent = message;
@@ -125,6 +128,7 @@ async function run({type, id, seconds}) {
     case 'focus': case 'unfocus':
       setFocus(type === 'focus');
       return reply(type === 'focus' ? '집중 모드입니다. Esc를 누르면 돌아옵니다.' : '기본 화면입니다.');
+    case 'customize': return $('edit-apps').click();
     case 'history': return expandHistory();
     case 'usage': {
       const rows = Array.from(document.querySelectorAll('.usage-row'), row => row.firstChild.textContent + ' ' + row.querySelector('strong').textContent);
@@ -151,7 +155,7 @@ async function run({type, id, seconds}) {
     if (type === 'status') $('reply').textContent = 'Mac 상태를 확인하고 있습니다…';
     let response = type === 'status'
       ? await fetch('/api/mac/status')
-      : await fetch('/api/mac/open/' + id, {method:'POST',headers:{'X-AION-Control':'1'}});
+      : await fetch('/api/mac/open/' + encodeURIComponent(id), {method:'POST',headers:{'X-AION-Control':'1'}});
     let data = await response.json();
     if (type === 'status' && response.ok && data.cpu == null) {
       await new Promise(resolve => setTimeout(resolve, 650));
@@ -159,9 +163,9 @@ async function run({type, id, seconds}) {
       data = await response.json();
     }
     if (!response.ok) return reply(data.error || '요청을 처리하지 못했습니다.');
-    if (type === 'open') return reply(apps[id] + ' 실행을 요청했습니다.');
+    if (type === 'open') return reply((favorites.find(app => app.id === id)?.name || apps[id]) + ' 실행을 요청했습니다.');
     const cpu = data.cpu == null ? '측정 중' : Math.round(data.cpu) + '%';
-    reply('CPU ' + cpu + ' · 메모리 ' + data.memory + '% · 가동 시간 ' + duration(Math.floor(data.uptime)));
+    reply('CPU ' + cpu + ' · 메모리 ' + (memoryCapacity(data) || data.memory + '%') + ' · 가동 시간 ' + duration(Math.floor(data.uptime)));
   } catch {
     reply('Mac에 연결할 수 없습니다. 로컬 서버를 확인해 주세요.');
   } finally {
@@ -175,7 +179,7 @@ const groups = [
   ['Mac과 시간', ['맥 상태', '오늘 날짜', '몇 시야', '코덱스 사용량']],
   ['앱 열기', Object.values(apps).map(name => name + ' 열어줘')],
   ['타이머', ['5분 타이머', '1분 30초 뒤 알려줘', '타이머 남은 시간', '타이머 취소']],
-  ['화면 제어', ['집중 모드 켜줘', '기본 화면', '작업 기록 보여줘', '설정 열어줘']],
+  ['화면 제어', ['빠른 실행 편집', '집중 모드 켜줘', '기본 화면', '작업 기록 보여줘', '설정 열어줘']],
 ];
 for (const [heading, examples] of groups) {
   const group = document.createElement('section');
@@ -193,7 +197,7 @@ for (const [heading, examples] of groups) {
 const suggestions = document.querySelector('.suggestions');
 const defaults = [...suggestions.querySelectorAll('button')].slice(0,2);
 function updateSuggestions() {
-  const hints = commandSuggestions(input.value, !!deadline);
+  const hints = commandSuggestions(input.value, !!deadline, favorites);
   for (const button of defaults) button.hidden = !!hints.length;
   for (const button of suggestions.querySelectorAll('[data-hint]')) button.remove();
   for (const hint of hints) {
@@ -204,7 +208,7 @@ function updateSuggestions() {
       if (busy) return;
       input.value = '';
       updateSuggestions();
-      run(parseCommand(hint));
+      run(parse(hint));
     };
     suggestions.insertBefore(button, suggestions.lastElementChild);
   }
@@ -219,13 +223,13 @@ for (const button of document.querySelectorAll('[data-command],[data-open]')) {
       input.value = '';
       updateSuggestions();
     }
-    run(button.dataset.open ? {type:'open', id:button.dataset.open} : parseCommand(button.dataset.command));
+    run(button.dataset.open ? {type:'open', id:button.dataset.open} : parse(button.dataset.command));
   };
 }
 $('command-form').onsubmit = event => {
   event.preventDefault();
   if (busy) return;
-  const command = parseCommand(input.value.trim() || '도움말');
+  const command = parse(input.value.trim() || '도움말');
   if (command.type !== 'unknown') input.value = '';
   else input.select();
   updateSuggestions();
@@ -235,3 +239,42 @@ $('command-form').onsubmit = event => {
 setupDesignSwitcher(app);
 startTelemetry(app);
 drawHorizon($('horizon'), app);
+
+setupLauncher(list => {
+  favorites = list;
+  const group = actions.querySelectorAll('section')[1];
+  group.querySelectorAll('button').forEach(button => button.remove());
+  for (const item of list) {
+    const button = document.createElement('button');
+    button.dataset.command = button.textContent = item.name + ' 열어줘';
+    button.onclick = () => {
+      actions.close();
+      run({type:'open', id:item.id});
+    };
+    group.append(button);
+  }
+  updateSuggestions();
+}, item => run({type:'open', id:item.id}));
+
+// The sunrise dial is local time. One illuminated mark per elapsed second.
+const solarTime = $('solar-time');
+const solarSeconds = $('solar-seconds');
+const solarDate = $('solar-date');
+const pad = n => String(n).padStart(2, '0');
+const dateLabel = new Intl.DateTimeFormat('ko-KR',{month:'long',day:'numeric',weekday:'long'});
+function updateDial() {
+  if (document.hidden || app.dataset.design !== 'dawn') return;
+  const now = new Date();
+  const seconds = pad(now.getSeconds());
+  const time = pad(now.getHours()) + ':' + pad(now.getMinutes());
+  if (solarTime.textContent !== time) solarTime.textContent = time;
+  solarTime.dateTime = time + ':' + seconds;
+  const label = dateLabel.format(now);
+  if (solarDate.textContent !== label) solarDate.textContent = label;
+  solarSeconds.textContent = seconds;
+  solarTime.parentElement.style.setProperty('--seconds', now.getSeconds());
+}
+app.addEventListener('designchange', updateDial);
+document.addEventListener('visibilitychange', updateDial);
+updateDial();
+setInterval(updateDial, 1000);
