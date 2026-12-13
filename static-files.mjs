@@ -5,6 +5,7 @@ const assets = new Set([
   '/index.html', '/mini.html', '/style.css',
   '/studio.css', '/launcher.js', '/launcher.css', '/pearl.js',
   '/dawn/index.html', '/dawn/tab.css', '/dawn/tab.js', '/dawn/dawn.webp', '/dawn/earth.js', '/dawn/icon.svg',
+  '/dawn/mac-client.js', '/dawn/mac-panel.js', '/dawn/mac-widget.js', '/dawn/mac-widget.css',
   '/dawn/icons.js', '/dawn/imports.js', '/dawn/weather.js', '/dawn/store.js',
   '/designs.css', '/sculptures.js', '/design-switcher.js',
   '/assistant.css', '/assistant.js', '/telemetry.js', '/horizon.js', '/commands.js',

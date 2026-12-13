@@ -167,4 +167,13 @@ hr { border:none; border-top:1px solid var(--border); margin:23px 0; }
   #classic { font-size:11px; min-width:auto; }
   .brand { gap:5px; letter-spacing:.14em; font-size:14px; }
 }
-@media(max-width:374px) { #mac-link { display:none; } }
+#mac-link[aria-pressed=true] { color:var(--accent); background:#ffdaab12; }
+.sky #mac-panel { position:absolute; top:46%; right:0; transform:translateY(-50%); width:clamp(215px,23vw,267px); pointer-events:auto; }
+#mac-dialog { width:min(340px,95vw); margin:auto; padding:18px; }
+#mac-dialog #mac-panel { margin-top:12px; }
+@media(max-height:660px) { .sky #mac-panel { top:52%; } }
+@media(max-width:374px) {
+  .brand { font-size:12px; letter-spacing:.08em; gap:3px; }
+  .brand svg { width:24px; }
+  nav > button,#sync { min-width:32px; padding-inline:5px; }
+}

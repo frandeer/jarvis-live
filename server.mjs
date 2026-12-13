@@ -9,12 +9,14 @@ import { startUsageRefresh } from './usage-refresh.mjs';
 import { serveStatic } from './static-files.mjs';
 import { getCatalog, openCatalogApp, getAppIcon } from './catalog.mjs';
 import { createMacStatus, openMacApp } from './mac.mjs';
+import { createDawnApi } from './dawn-api.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const bridge = new AudioBridge(resolve(root, 'native-build/AION Audio Bridge.app/Contents/MacOS/AIONAudioBridge'));
 const clients = new Set();
 const lease = new ConnectionLease(() => bridge.stop());
 const macStatus = createMacStatus();
+const dawnApi = createDawnApi({ root, getPort: () => port, macStatus, getCatalog, getAppIcon, openCatalogApp, extraIds: process.env.JARVIS_DAWN_EXTENSION_IDS });
 let miniProcess = null;
 let lastUsageViewAt = Date.now();
 const stopUsageRefresh = startUsageRefresh(root, () => Date.now() - lastUsageViewAt < 120000);
@@ -40,6 +42,7 @@ function json(res, status, value) {
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
+    if (url.pathname.startsWith('/api/dawn/')) { await dawnApi(req, res, url); return; }
     if (!localRequest(req)) {
       if (url.pathname.startsWith('/api/mac/')) json(res, 403, { error: '로컬 출처에서만 사용할 수 있습니다.' });
       else res.writeHead(403).end('Local origin required');

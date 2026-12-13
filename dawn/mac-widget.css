@@ -1,0 +1,223 @@
+/* Shared by the Dawn new tab and the classic dashboard. */
+.jm-widget.jm-widget {
+  container-type: inline-size;
+  width: 100%;
+  min-width: 0;
+  color: #edf4ff;
+  font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  text-align: left;
+  pointer-events: auto;
+}
+.jm-widget.jm-widget *, .jm-dialog.jm-dialog * { box-sizing: border-box; }
+.jm-widget.jm-widget [hidden], .jm-dialog.jm-dialog [hidden] { display: none !important; }
+.jm-widget.jm-widget button, .jm-dialog.jm-dialog button, .jm-dialog.jm-dialog input {
+  font: inherit;
+}
+.jm-widget.jm-widget button, .jm-dialog.jm-dialog button {
+  cursor: pointer;
+  transition: background-color .18s, border-color .18s, color .18s, opacity .18s, transform .18s;
+}
+.jm-widget.jm-widget button:focus-visible, .jm-widget.jm-widget a:focus-visible,
+.jm-dialog.jm-dialog button:focus-visible, .jm-dialog.jm-dialog input:focus-visible {
+  outline: 2px solid #ffdaa9;
+  outline-offset: 2px;
+}
+.jm-widget.jm-widget button:disabled, .jm-dialog.jm-dialog button:disabled { cursor: default; opacity: .48; }
+.jm-widget .jm-panel {
+  padding: 13px 14px 14px;
+  border: 1px solid #bcd7f92e;
+  border-radius: 17px;
+  background: linear-gradient(145deg, #172840b8, #0a1627a8 70%);
+  box-shadow: inset 0 1px #ffffff0c, 0 10px 32px #0003;
+  backdrop-filter: blur(20px) saturate(115%);
+  -webkit-backdrop-filter: blur(20px) saturate(115%);
+  text-shadow: 0 1px 5px #02081580;
+}
+.jm-widget .jm-head, .jm-widget .jm-name, .jm-widget .jm-actions, .jm-widget .jm-connect-row {
+  display: flex;
+  align-items: center;
+}
+.jm-widget .jm-head { justify-content: space-between; gap: 8px; min-height: 23px; }
+.jm-widget .jm-name { min-width: 0; gap: 7px; font-size: 12px; font-weight: 650; letter-spacing: .01em; white-space: nowrap; }
+.jm-widget .jm-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #d5a873;
+  box-shadow: 0 0 9px #efba7255;
+}
+.jm-widget[data-jm-state="ready"] .jm-dot { background: #9de5bd; box-shadow: 0 0 9px #85f3b37d; }
+.jm-widget[data-jm-state="checking"] .jm-dot { background: #a9c4e1; box-shadow: 0 0 9px #a9c4e155; }
+.jm-widget .jm-actions { gap: 4px; flex: none; }
+.jm-widget.jm-widget a.jm-home, .jm-widget.jm-widget button.jm-edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: #b9c9dc;
+  text-decoration: none;
+  line-height: 1;
+}
+.jm-widget.jm-widget a.jm-home { width: 23px; height: 23px; font-size: 15px; }
+.jm-widget.jm-widget button.jm-edit { padding: 5px 6px; font-size: 11px; }
+.jm-widget.jm-widget a.jm-home:hover, .jm-widget.jm-widget button.jm-edit:hover { color: #fff; background: #d5e8ff16; }
+.jm-widget .jm-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; margin-top: 14px; }
+.jm-widget .jm-metric { min-width: 0; }
+.jm-widget .jm-metric > div { display: flex; justify-content: space-between; gap: 4px; color: #aabbd1; font-size: 10px; letter-spacing: .045em; }
+.jm-widget .jm-metric strong { color: #e5f0ff; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.jm-widget .jm-track { display: block; height: 3px; margin-top: 6px; border-radius: 4px; background: #d5e8ff24; overflow: hidden; }
+.jm-widget .jm-track i { display: block; width: var(--jm-level, 0%); height: 100%; border-radius: inherit; background: linear-gradient(90deg, #8cbfff, #b6e3ff); transition: width .4s; }
+.jm-widget .jm-metric[data-jm-memory] .jm-track i { background: linear-gradient(90deg, #dfb68b, #ffe0b2); }
+.jm-widget .jm-launchers { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: center; gap: 4px; margin-top: 14px; }
+.jm-widget.jm-widget button.jm-app {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+}
+.jm-widget.jm-widget button.jm-app:hover { background: #e6f2ff1c; transform: translateY(-2px); }
+.jm-widget .jm-icon, .jm-dialog .jm-choice-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  border: 1px solid #d6e8ff20;
+  background: linear-gradient(145deg, #53657e, #27374d);
+  color: #f4f8ff;
+  font-size: 15px;
+  font-weight: 650;
+  text-shadow: 0 1px 2px #0006;
+}
+.jm-widget .jm-icon:has(img), .jm-dialog .jm-choice-icon:has(img) {
+  border-color: transparent;
+  background: transparent;
+}
+.jm-widget .jm-icon img, .jm-dialog .jm-choice-icon img { display: block; width: 100%; height: 100%; object-fit: contain; transform: scale(1.12); }
+.jm-widget.jm-widget button.jm-empty-slot {
+  aspect-ratio: 1; min-width: 0; min-height: 0; width: 100%; padding: 0;
+  background: transparent; border: 1px dashed #c5ddf550; border-radius: 9px;
+  color: #bcd2ed; font-size: 17px;
+}
+.jm-widget.jm-widget button.jm-empty-slot:hover { background: #d5e8ff16; color: #fff; }
+.jm-widget .jm-app-message { margin-top: 14px; color: #b5c6d9; font-size: 11px; }
+.jm-widget.jm-widget button.jm-app-retry { min-width: 0; min-height: 0; padding: 2px 4px; border: 0; background: transparent; color: #ffd9a6; font-size: inherit; }
+.jm-widget .jm-disconnected { margin-top: 12px; }
+.jm-widget .jm-description { margin: 0; color: #d6e3f2; font-size: 12px; line-height: 1.5; word-break: keep-all; }
+.jm-widget .jm-connect-row { align-items: center; gap: 9px; margin-top: 10px; }
+.jm-widget.jm-widget button.jm-connect {
+  min-width: 0;
+  min-height: 0;
+  padding: 6px 10px;
+  border: 1px solid #ffdaa966;
+  border-radius: 8px;
+  background: #ffdaa91c;
+  color: #ffe1b6;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 600;
+}
+.jm-widget.jm-widget button.jm-connect:hover:not(:disabled) { background: #ffdaa934; }
+.jm-widget .jm-connect-hint { min-width: 0; color: #aabbd0; font-size: 10px; line-height: 1.45; overflow-wrap: anywhere; }
+.jm-widget .jm-feedback { margin-top: 9px; color: #d4e6f5; font-size: 10px; line-height: 1.4; overflow-wrap: anywhere; }
+.jm-widget .jm-feedback:empty { display: none; }
+@container (max-width: 230px) {
+  .jm-widget .jm-launchers { grid-template-columns: repeat(3, minmax(0, 1fr)); justify-items: center; gap: 5px; }
+  .jm-widget.jm-widget button.jm-app, .jm-widget.jm-widget button.jm-empty-slot { width: min(100%, 35px); }
+}
+
+.jm-dialog.jm-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  width: min(520px, calc(100vw - 28px));
+  max-width: none;
+  max-height: min(690px, calc(100svh - 28px));
+  margin: auto;
+  padding: 23px;
+  overflow: auto;
+  border: 1px solid #d1e5ff3b;
+  border-radius: 20px;
+  background: linear-gradient(145deg, #16243a, #0b1728);
+  box-shadow: 0 22px 90px #000b, inset 0 1px #ffffff0d;
+  color: #eef5ff;
+  font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.jm-dialog.jm-dialog::backdrop { background: #010713b8; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.jm-dialog .jm-dialog-top, .jm-dialog .jm-selected-head, .jm-dialog .jm-dialog-bottom { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.jm-dialog .jm-eyebrow { color: #a9c0da; font-size: 9px; font-weight: 650; letter-spacing: .15em; }
+.jm-dialog.jm-dialog h2 { margin: 3px 0 0; color: #f4f8ff; font-size: 19px; font-weight: 650; letter-spacing: -.02em; }
+.jm-dialog.jm-dialog p { margin: 0; }
+.jm-dialog.jm-dialog .jm-dialog-intro { margin: 10px 0 18px; color: #bbcbe0; font-size: 12px; line-height: 1.6; word-break: keep-all; }
+.jm-dialog.jm-dialog button.jm-dialog-close {
+  display: inline-flex; align-items: center; justify-content: center; width: 32px; min-width: 32px; height: 32px; min-height: 32px;
+  padding: 0; border: 1px solid transparent; border-radius: 8px; background: transparent; color: #c3d2e3; font-size: 24px; line-height: 1;
+}
+.jm-dialog.jm-dialog button.jm-dialog-close:hover { background: #cde3ff1c; color: #fff; }
+.jm-dialog .jm-selected-head { margin-bottom: 8px; color: #e6f0fc; font-size: 12px; font-weight: 600; }
+.jm-dialog .jm-selected-head strong { margin-left: 4px; color: #9ab0c8; font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.jm-dialog.jm-dialog button.jm-recommend {
+  min-width: 0; min-height: 0; padding: 5px 8px; border: 1px solid #bdd7f82d; border-radius: 7px;
+  background: #a4c5fa0d; color: #cfdeef; font-size: 11px;
+}
+.jm-dialog.jm-dialog button.jm-recommend[aria-pressed="true"] { border-color: #ffdaa958; background: #ffdaa91a; color: #ffdfb7; }
+.jm-dialog.jm-dialog button.jm-recommend:hover { background: #cde3ff20; }
+.jm-dialog .jm-selected { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.jm-dialog.jm-dialog button.jm-selected-app, .jm-dialog .jm-selected-empty {
+  display: flex; align-items: center; min-width: 0; min-height: 40px; border: 1px solid #c7dfff26; border-radius: 9px; background: #cfdefa0b;
+}
+.jm-dialog.jm-dialog button.jm-selected-app { width: 100%; justify-content: flex-start; gap: 6px; padding: 5px; color: #ecf4ff; text-align: left; }
+.jm-dialog.jm-dialog button.jm-selected-app:hover { border-color: #ffdaa978; background: #ffdaa916; }
+.jm-dialog .jm-choice-icon { width: 27px; height: 27px; border-radius: 7px; font-size: 11px; }
+.jm-dialog .jm-choice-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+.jm-dialog .jm-choice-action { margin-left: auto; color: #9bb0c7; font-size: 14px; line-height: 1; }
+.jm-dialog .jm-selected-empty { justify-content: center; border-style: dashed; color: #70869f; font-size: 16px; }
+.jm-dialog.jm-dialog .jm-dialog-note { min-height: 17px; margin: 8px 0 11px; color: #adc0d6; font-size: 11px; line-height: 1.5; }
+.jm-dialog.jm-dialog label.jm-search-label { display: grid; gap: 6px; margin: 0 0 7px; color: #d7e5f5; font-size: 12px; font-weight: 600; }
+.jm-dialog.jm-dialog input.jm-search {
+  width: 100%; min-width: 0; margin: 0; padding: 10px 11px; border: 1px solid #c4dbfa35; border-radius: 9px;
+  background: #060e1b99; color: #f6faff; font-size: 13px; font-weight: 400;
+}
+.jm-dialog.jm-dialog input.jm-search::placeholder { color: #8fa3bb; }
+.jm-dialog .jm-results { height: min(180px, 25svh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #8caac366 transparent; }
+.jm-dialog.jm-dialog button.jm-result {
+  display: flex; align-items: center; justify-content: flex-start; gap: 9px; width: 100%; min-width: 0; min-height: 37px;
+  margin: 0; padding: 5px 8px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: #e9f2ff; text-align: left;
+}
+.jm-dialog.jm-dialog button.jm-result:hover:not(:disabled), .jm-dialog.jm-dialog button.jm-result[aria-pressed="true"] { border-color: #b8d5ff30; background: #b8d5ff14; }
+.jm-dialog .jm-result-mark { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 7px; background: #c4dfff17; color: #cdddf0; font-size: 11px; font-weight: 650; }
+.jm-dialog .jm-result-name { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.jm-dialog .jm-result-action { flex: none; color: #a8c0d8; font-size: 11px; }
+.jm-dialog.jm-dialog .jm-no-results { padding: 12px 8px; color: #a5bad1; font-size: 12px; }
+.jm-dialog .jm-dialog-bottom { margin-top: 14px; padding-top: 13px; border-top: 1px solid #c2dcfa20; }
+.jm-dialog .jm-dialog-bottom > span { color: #9eb2ca; font-size: 11px; }
+.jm-dialog.jm-dialog button.jm-save {
+  min-width: 70px; min-height: 34px; padding: 7px 14px; border: 1px solid #ffe0b6; border-radius: 9px;
+  background: #ffdaa9; color: #2c1c0a; font-size: 12px; font-weight: 700;
+}
+.jm-dialog.jm-dialog button.jm-save:hover:not(:disabled) { background: #ffe9cd; }
+@media (max-width: 380px) {
+  .jm-dialog.jm-dialog { padding: 17px; }
+  .jm-dialog .jm-selected { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jm-widget.jm-widget button, .jm-dialog.jm-dialog button, .jm-widget .jm-track i { transition: none; }
+}

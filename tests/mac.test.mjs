@@ -77,7 +77,7 @@ async function testServer(t) {
   const root = await mkdtemp(join(tmpdir(), 'aion-mac-test-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const project = fileURLToPath(new URL('..', import.meta.url));
-  for (const name of ['server.mjs', 'mac.mjs', 'catalog.mjs', 'bridge.mjs', 'connection-lease.mjs', 'usage-refresh.mjs', 'static-files.mjs', 'scripts/read-usage.mjs']) {
+  for (const name of ['server.mjs', 'dawn-api.mjs', 'mac.mjs', 'catalog.mjs', 'bridge.mjs', 'connection-lease.mjs', 'usage-refresh.mjs', 'static-files.mjs', 'scripts/read-usage.mjs']) {
     const destination = join(root, name);
     await mkdir(dirname(destination), { recursive: true });
     await copyFile(join(project, name), destination);

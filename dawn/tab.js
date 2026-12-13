@@ -1,3 +1,4 @@
+import { setupMacPanel } from './mac-panel.js';
 import { createStore } from './store.js';
 import { getWeather, searchCities, defaultCity } from './weather.js';
 import { mountEarth } from './earth.js';
@@ -33,10 +34,7 @@ for (const dialog of document.querySelectorAll('dialog')) {
     if (event.target === dialog && (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom)) dialog.close();
   };
 }
-if (ext) {
-  $('mac-link').href = 'http://127.0.0.1:4317/?design=dawn';
-  $('mac-link').title = '이 컴퓨터에서 실행 중인 JARVIS 열기';
-}
+setupMacPanel();
 let noticeTimer;
 function message(text) {
   const node = $('notice');

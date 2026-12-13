@@ -2,9 +2,10 @@
   "manifest_version": 3,
   "name": "JARVIS · Dawn",
   "description": "지구의 일출을 배경으로 날씨와 그룹별 즐겨찾기를 보여주는 새 탭입니다.",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "chrome_url_overrides": { "newtab": "index.html" },
   "permissions": ["storage", "favicon"],
+  "optional_host_permissions": ["http://127.0.0.1/*"],
   "host_permissions": ["https://api.open-meteo.com/*", "https://geocoding-api.open-meteo.com/*"],
   "icons": { "128": "icon.png" }
 }

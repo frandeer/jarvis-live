@@ -8,26 +8,28 @@
   <title>Dawn · 새 탭</title>
   <link rel="icon" href="icon.svg">
   <link rel="stylesheet" href="tab.css">
+  <link rel="stylesheet" href="mac-widget.css">
   <script type="module" src="tab.js"></script>
 </head>
 <body>
   <div class="space" aria-hidden="true"><canvas id="earth"></canvas></div>
   <header>
-    <div class="brand">
+    <a class="brand" href="/?design=dawn" title="JARVIS 대시보드 열기" target="_blank" rel="noopener noreferrer">
       <svg viewBox="0 0 50 40" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round">
         <path d="M3 25h44M8 29h34m-28 4h22m-16 4h10" stroke-width="1.6"/>
         <path d="M7 21a18.3 18.3 0 0 1 36 0Z" fill="currentColor" stroke="none"/>
       </svg>
       JARVIS <span>DAWN</span>
-    </div>
+    </a>
     <nav aria-label="대시보드">
-      <a id="mac-link" href="/?design=dawn" title="Mac 대시보드" aria-label="Mac 대시보드" data-icon="mac"></a>
+      <button id="mac-link" aria-label="Mac 위젯 열기" aria-controls="mac-panel" data-icon="mac"></button>
       <button id="motion" title="배경 일시 정지" aria-label="배경 일시 정지" data-icon="pause"></button>
       <button id="sync" data-icon="sync" title="동기화와 가져오기"><span>동기화</span></button>
     </nav>
   </header>
   <main>
     <div class="sky">
+      <aside id="mac-panel" aria-label="Mac 빠른 실행과 시스템 상태" hidden></aside>
       <button id="weather" title="도시 변경 및 날씨 새로고침">
         <span class="place"><i data-icon="pin"></i><strong id="city">서울</strong><i data-icon="down"></i></span>
         <span class="current"><i id="conditions" data-icon="cloud"></i><strong id="temp">—°</strong></span>
@@ -56,6 +58,9 @@
     </section>
   </main>
   <footer><button id="import-short" data-icon="import">기존 즐겨찾기 가져오기</button><a href="https://open-meteo.com/" rel="noreferrer" target="_blank">날씨 제공 Open-Meteo ↗</a></footer>
+  <dialog id="mac-dialog" aria-labelledby="mac-heading">
+    <div class="title"><h2 id="mac-heading">Mac 위젯</h2><button class="close" aria-label="닫기" data-icon="x"></button></div>
+  </dialog>
   <dialog id="editor" aria-labelledby="edit-heading">
     <div class="title"><h2 id="edit-heading">즐겨찾기 추가</h2><button class="close" aria-label="닫기" data-icon="x"></button></div>
     <form id="edit-form">
